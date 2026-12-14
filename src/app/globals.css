@@ -38,6 +38,24 @@ body {
   border-radius: 6px;
 }
 
+/* Cards slide up as they scroll into view. CSS-only, so content is visible by default:
+   no JS, unsupported browsers, and reduce-motion all just show it. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

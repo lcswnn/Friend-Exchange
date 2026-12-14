@@ -1,0 +1,31 @@
+import { Sketch } from "@/components/sketch/Sketch";
+import { SketchButton } from "@/components/sketch/SketchButton";
+import { theme } from "@/lib/theme";
+import { TickerTape } from "./TickerTape";
+
+export function Hero() {
+  return (
+    <section className="mx-auto flex max-w-6xl flex-col items-center px-4 pt-16 pb-10 text-center sm:px-6 sm:pt-24">
+      <p className="mb-4 font-mono text-sm tracking-widest uppercase">Play money · Made for group chats</p>
+      <h1 className="text-5xl leading-[1.05] sm:text-7xl">
+        YOUR FRIENDS ARE{" "}
+        <Sketch as="span" shape="bottom" seed="hero-underline" stroke={theme.green} strokeWidth={5} roughness={2} className="inline-block px-1">
+          STOCKS
+        </Sketch>{" "}
+        NOW.
+      </h1>
+      <p className="mt-6 max-w-xl text-2xl sm:text-3xl">Back the ones crushing it. Watch the ones fumbling.</p>
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+        <SketchButton href="/signup" size="lg" seed="hero-cta">
+          Claim your ticker →
+        </SketchButton>
+        <SketchButton href="#how-it-works" variant="ghost" size="lg" seed="hero-how">
+          See how it works
+        </SketchButton>
+      </div>
+      <Sketch seed="hero-tape" fill={theme.paper} className="mt-14 w-full max-w-3xl px-2">
+        <TickerTape />
+      </Sketch>
+    </section>
+  );
+}
