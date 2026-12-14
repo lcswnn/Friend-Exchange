@@ -55,7 +55,7 @@ export function Sketch({
   return (
     <Tag
       ref={ref}
-      className={`sketch relative isolate ${shape === "bottom" ? "" : ""} ${className}`}
+      className={`sketch relative isolate ${className}`}
       data-drawn={paths.length ? "" : undefined}
       {...rest}
     >

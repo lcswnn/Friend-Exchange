@@ -35,9 +35,8 @@ export function RoughChart({ values, seed, height = 72, color = theme.greenInk, 
     <div ref={ref} className="w-full" style={{ height }} role="img" aria-label={label}>
       {size && (
         <svg width={size.w} height={height} className="overflow-visible">
-          <Paths paths={area} fillOpacity={0.25} />
-          <g opacity={0.25}>
-            <Paths paths={area.map((p) => ({ ...p, fill: undefined }))} />
+          <g opacity={0.35}>
+            <Paths paths={area} />
           </g>
           <Paths paths={line} />
         </svg>
