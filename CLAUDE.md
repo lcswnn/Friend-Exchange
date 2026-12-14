@@ -37,3 +37,12 @@ We will use:
   - Possibly make a wobble for some elements in the app. Will have to see what looks good with the wobble, if anything. if we do implement, make the wobble on purpose using line boil.
   - **For now: no line boil anywhere.** Build static fixed-seed drawings. The owner will decide later where boil goes, if anywhere.
 - The Chart lines are also going to be drawn with D3 Scales plus Rough.js for the lines. Chart data comes from the `price_points` table only, never from re-computing prices in the browser.
+
+## Commands
+
+- **Package manager: pnpm.** Never use npm or yarn here: npm 10 crashes resolving this project's dependencies, and mixing managers corrupts the lockfile (`pnpm-lock.yaml`).
+- `pnpm dev`: dev server
+- `pnpm build`: production build
+- `pnpm lint`: ESLint
+- `pnpm test`: Vitest unit tests (`src/**/*.test.ts`)
+- Add packages with `pnpm add <pkg>` (or `pnpm add -D <pkg>` for dev tools).
