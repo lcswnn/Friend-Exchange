@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Color tokens: mirror src/lib/theme.ts */
+@theme {
+  --color-paper: #fbf6ea;
+  --color-paper-deep: #f3ead3;
+  --color-ink: #1a1a1a;
+  --color-green: #3df56b;
+  --color-green-ink: #157a36;
+  --color-red: #e5484d;
+  --color-red-ink: #c2262e;
+  --font-hand: var(--font-patrick-hand), "Comic Sans MS", system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  font-family: var(--font-hand);
+  font-size: 1.125rem;
+  background-color: var(--color-paper);
+  /* faint grid paper + soft grain */
+  background-image:
+    linear-gradient(to right, rgb(26 26 26 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(26 26 26 / 0.07) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.2 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 24px 24px, 24px 24px, 160px 160px;
+}
+
+/* Placeholder outline shown until Rough.js draws (and when JS is off) */
+.sketch:not([data-drawn]) {
+  outline: 1.5px solid rgb(26 26 26 / 0.25);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
