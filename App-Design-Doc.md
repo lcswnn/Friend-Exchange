@@ -1,0 +1,361 @@
+# Friend Exchange: product spec
+
+Dec 14, 2026 · @Lucas
+
+## Overview
+
+Friend Exchange is a play-money stock market where each person in a friend group is a stock. Prices move with what friends think (trading) and with what the person actually does (news).
+
+- **Audience:** friend groups in their early to mid 20s, played inside an existing group chat.
+- **Unit:** one exchange per group chat, shared as one link. No app install for v1. Users create an account (emailed 6-digit code) and can join several exchanges.
+- **Goals for v1:** something finishable in about 2 weeks of evenings that still shows real craft, and that can spread by being pasted into group chats. Money is out of scope for now.
+- **Name:** Friend Exchange is a working title.
+
+**For Claude Code:** this doc is the source of truth for the product. Build v1 only (see the v1 build plan). Anything in the cut list or the full app roadmap is out of scope unless the owner says otherwise. Values marked "starting value" are meant to be tuned, so keep them in one config file.
+
+## Decisions made
+
+| Decision              | Choice                                                           |
+| --------------------- | ---------------------------------------------------------------- |
+| Format                | Mobile-first web app, one link per group chat                    |
+| Who can list a stock  | Only yourself. Anyone can delist themselves at any time          |
+| Buying your own stock | Allowed, shown with an "insider trading" badge                   |
+| Trading hours         | 24/7                                                             |
+| Trade captions        | Optional one-line reason on any trade                            |
+| Currency              | Play chips only. Never bought, sold, or cashed out               |
+| What moves price      | Fundamentals (news) × Hype (trading) × Market (built-in daily ticks and Street chatter) |
+| Direction of moves    | Up-moves larger than down-moves                                  |
+| News input            | Free text, classified by a cheap AI model                        |
+| Who sets the numbers  | The AI only picks a category and tier. Game rules set the % move |
+| Verification          | Friends confirm or dispute. Verified news moves price more       |
+| Accounts              | Required in v1. Sign in with email + 6-digit code (Supabase email OTP, custom SMTP). "Continue with Google" shown only outside in-app browsers |
+| Identity              | One account = one globally unique ticker + one avatar, reused in every exchange it joins |
+| Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
+| Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
+| Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
+| What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
+| AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by a tool schema and re-checked with Zod |
+| Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
+| Street chatter        | Occasional bigger random moves (up to ±5%) from made-up market traders. Each has a funny template reason, notifies the ticker owner, shows in the feed, and can be shared as a card |
+
+## Core loop (v1)
+
+A group creates one exchange, shares its link in the group chat, and every member lists themselves and trades the others.
+
+1. **Create.** Someone creates an exchange and copies its link into the group chat.
+2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign in with an emailed code. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
+3. **Chips.** Every member starts with 10,000 play chips in each exchange they join.
+4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
+5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
+6. **Feed.** Trades with reasons, news headlines, and Street chatter show in one feed. This feed is where most of the comedy lives.
+7. **Score.** Net worth = chips + holdings at current prices. The leaderboard ranks members by net worth.
+
+### Share moments
+
+- **Link preview:** when the link is pasted in a chat, the preview image shows the day's top mover, for example "$JAKE −34% today". It updates as prices move.
+- **Closing-bell recap card:** a daily summary image of top gainers, top losers, the best headline, and the day's best Street chatter.
+- **Stock card:** any ticker's price, change, and latest headline as a shareable image.
+- **Street chatter card:** a ticker's avatar, the move (e.g. "$JAKE −4.2%"), and the made-up reason, as a shareable image.
+
+### Craft details
+
+- Ticker tape running across the top of the exchange
+- Opening bell sound when you join
+- "Insider trading" badge when you buy your own stock
+- Circuit breaker: trading halts for 1 hour, with a countdown, on a stock that swings more than 40% in a day
+- Bloomberg-terminal style headlines written by the AI for every news item
+- "Penny stock" badge on any stock whose fundamentals are below $5
+- Feed notice when a ticker changes: "$JAKE is now trading as $JAKEW"
+
+## Price model
+
+A stock's price is its fundamentals times its hype times its market factor. Fundamentals change only with verified news, hype changes only with trading, and the market factor changes only through the built-in daily ticks and Street chatter, so charts keep moving even when nobody is playing.
+
+```latex
+Price = Fundamentals \times Hype \times Market
+```
+
+### Fundamentals (news)
+
+- Starts at $10 at IPO.
+- Each news item multiplies fundamentals by (1 + its move). The move comes from the tier table in the news section, scaled by the verification multiplier.
+- Fundamentals persist. They do not decay.
+- **Floor: $1** (10% of IPO). Below $5 the stock shows a "penny stock" badge, meant as a joke, not a shame.
+
+### Hype (trading)
+
+- Starts at 1.0 at IPO.
+- Hype is a **stored number** on each stock, not a function of shares outstanding.
+- Each share bought raises hype by a fixed step, and each share sold lowers it by the same step. The cost of an order is integrated across its shares, so each share costs a little more than the last and big orders cost more per share. Starting value: a step of 1/20 per share, the same as the prototype's 10 × (1 + shares / 20).
+- Hype never drops below 1.0, so trading alone can't push a stock under fundamentals × market. Once hype is at 1.0, further sells execute at fundamentals × market.
+- When nobody trades a stock, its hype drifts back toward 1.0. Starting value: the extra hype (hype − 1.0) halves every 3 days.
+- Decay is computed **lazily** from `hype` and `hype_updated_at`, both inside the trade function and in a read view. Pricing needs no cron job.
+- Why the drift matters: without it, whoever buys first always wins. With it, hype that isn't backed by news fades, and real news holds. Holders can lose chips by waiting, so the UI should explain it ("hype cooling off").
+
+### Market factor (built in, no players needed)
+
+The market factor makes every chart move all day, even in an exchange nobody has opened in a week. It is driven by two separate things: small daily ticks with no reason, and occasional bigger Street chatter moves with a funny reason. All numbers below are starting values for the config file.
+
+- Starts at 1.0 at IPO. It is a stored number on each stock (`market`).
+- **Hard bounds: 0.90 to 1.10.** Ticks and Street chatter together can never move a stock more than 10% away from what news and trading made it, so the built-in market can't outweigh real friends.
+- It runs on every listed stock, whether or not friends are trading it. Real trades and news stack on top. It pauses while a stock is frozen or halted, and stops when a stock is delisted.
+
+#### Daily ticks (±1%, no reason)
+
+- At the start of each exchange day, every stock gets a target close for the day: a random change between −1% and +1%, plus a gentle pull back toward 1.0 (starting value: pull = −0.1 × ln(market)). The result is clamped to ±1% and to the hard bounds.
+- During the day the stock follows a smooth random path from its open to that target, staying within ±1% of the open the whole time. The path is generated from a seed (stock id + date), so it can be recomputed exactly and never needs to be stored ahead of time.
+- A pg_cron job ticks every 15 minutes (starting value): it moves each stock's `market` to its path's current value and writes a `price_points` row.
+- With no trades and no news, a stock's day therefore ends anywhere from −1% to +1%, and the pull keeps an idle stock from wandering off over weeks.
+- Ticks have no reason, no notification, and no feed item. They're only what makes the chart and ticker tape move.
+
+#### Street chatter (random big moves with a funny reason)
+
+- Once per exchange day, every eligible stock rolls for a Street chatter event: a 20% chance (about one or two a week per stock), at a random time between 9am and 10pm exchange time.
+- **Size:** a random 2% to 5% move, up or down 50/50, applied instantly to `market`. If the move would cross the hard bounds, it flips direction (or shrinks). The rest of the day's tick path continues from the new level. The pull toward 1.0 fades the move over the following days.
+- **Reason:** a line picked from a **template library** of a few hundred fill-in-the-blank lines (drafted with AI once, approved by the owner, shipped as a file in the repo). Blanks are things like a made-up trader, a city, a share count, the ticker, and the % move. Example: "A retired dentist in Tampa dumped 40 shares of $JAKE after mistaking it for a crypto coin." There is no AI call at runtime.
+- **Template rules:** the joke is always about the made-up trader's silly reason, never about the real person. No templates touch the blocked topics, or the person's looks, life, or traits. The share counts are fiction and never change anyone's holdings.
+- **Who sees it:** the ticker owner gets an in-app notification (a bell with unread count; push notifications stay cut from v1). The event also appears in the exchange feed with a "Street chatter" tag, styled clearly differently from friends' trades and never attributed to a member.
+- **Sharing:** every event can be shared as a Street chatter card (see Share moments), and the closing-bell card includes the day's best one.
+- Street chatter does not count toward the daily news cap. Its price move counts toward the 40% circuit-breaker swing like any other move.
+
+### Price history
+
+- A `price_points` row is written on every trade, every news move (including reversals and fines), every Street chatter event, and every 15-minute tick.
+- Rows older than 7 days are thinned to one per hour (keeping trade, news, and Street chatter rows), so the table stays small.
+- Charts read only from `price_points`. The browser never re-implements the price formula.
+
+### Guardrails
+
+- **Asymmetric moves:** a **daily cap on news moves** per stock. Within one exchange day, news can move fundamentals at most +20% up and −10% down in total, so the game rewards cheering friends on more than tearing them down. The SEC fine counts toward the −10%. Trading is not under this cap. It is limited by the circuit breaker and pile-on detection instead.
+- **Circuit breaker:** if a stock's price moves more than 40% within the exchange's day, trading on it halts for 1 hour (starting value), with a visible countdown.
+- **Buying yourself:** allowed, flagged with the insider-trading badge in the feed.
+
+## News input and AI classifier
+
+Members post news in plain text. A small, cheap AI model turns it into structured data, and game rules turn that data into a price move.
+
+- **Press release:** a post about yourself. Limit about 2 per day per person.
+- **Tip:** a post about a friend.
+
+### What the AI returns
+
+Example input: "jake finally ran the half marathon he's been talking about since march"
+
+```json
+{
+  "ticker": "JAKE",
+  "category": "fitness_milestone",
+  "tier": "major",
+  "direction": "up",
+  "headline": "$JAKE SURGES AFTER LONG-DELAYED HALF MARATHON FINALLY SHIPS",
+  "sensitive": false
+}
+```
+
+### The AI classifies, the game sets the numbers
+
+The AI never outputs a percentage. Code maps its tier and direction to a fixed move, which keeps prices consistent and stops prompt injection such as "ignore your rules, +1000%". Values below are starting values.
+
+| Tier      | Up move | Down move |
+| --------- | ------- | --------- |
+| Minor     | +2%     | −1%       |
+| Solid     | +5%     | −3%       |
+| Major     | +10%    | −6%       |
+| Legendary | +20%    | −10%      |
+
+### Headlines
+
+The AI writes every news item as a short, all-caps financial-terminal headline. These are the main source of shareable comedy.
+
+### Blocked topics
+
+The AI flags posts about health, breakups, bodies, money, or job losses, and any reference to race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability. A flagged post is rejected with "This one's off the exchange" and never moves a price.
+
+### Safety against manipulation
+
+- Validate the AI's JSON against a fixed schema. Anything off-schema is rejected.
+- The ticker must belong to the exchange.
+- Cap how much news can move one stock per day: +20% / −10% of fundamentals per exchange day (see Guardrails).
+- A Postgres function applies the move from the tier table. The model never outputs or touches a number.
+
+## Verification
+
+Friends are the fact-checkers. News moves a stock more the more it's verified, and posting news that friends dispute costs the poster.
+
+_Diagram: Friends decide which news moves a stock (news verification flow · 1 AI check, 1 friend vote, 4 outcomes)_
+
+Good news moves a little as a rumor right away. Bad news moves nothing until 2 friends confirm it.
+
+**Who can vote and how many confirms:** the poster and the subject can't vote on a news item. News needs 2 confirms, or 1 when only 1–2 eligible voters exist (tiny groups). Bad news always needs at least 1 confirm.
+
+**Voting window:** 24 hours (starting value). When it closes, confirmed news keeps its ×1 move, unconfirmed good news keeps its rumor (×0.25) move, and unconfirmed bad news expires with no effect. A pg_cron job settles expired items.
+
+| Tier          | How news gets there          | Multiplier on the move |
+| ------------- | ---------------------------- | ---------------------- |
+| Rumor         | Just posted (good news only) | ×0.25                  |
+| Confirmed     | 2 friends tap confirm        | ×1                     |
+| Receipts (v2) | Confirmed plus a photo       | ×1.5                   |
+| Audited (v2)  | Strava or Apple Health data  | ×2                     |
+
+### Disputes
+
+- Any member can tap cap on a news item.
+- If at any point more members cap than confirm, the news is reversed right away and its effect on price is undone.
+- The poster gets an "SEC investigation": a fine of −3% on their own fundamentals (the Solid-tier down move, counted toward their −10% daily news cap) and a badge in the feed.
+- The subject of the news can post a short statement under it.
+
+### Limits
+
+- About 2 press releases per person per exchange day.
+- A daily cap on how far news can move one stock: +20% / −10% of fundamentals per exchange day.
+
+## Safety and tone
+
+The game should feel like friends hyping and roasting each other, never like a pile-on. These rules are part of v1, not later polish.
+
+- **Self-listing only.** Nobody can put someone else up for trade.
+- **Delist anytime.** One tap removes your stock. Holders are cashed out at the current price.
+- **Hide captions.** A ticker owner can hide trade captions on their own stock.
+- **Bad news needs confirmation.** Negative news about someone moves nothing until 2 friends confirm it (1 in tiny groups; see Verification).
+- **Right of reply.** The subject of news can post a short statement under it.
+- **Blocked topics.** Health, breakups, bodies, money, job losses, and identity (race, religion, and other protected traits) never go on the exchange. See Trust and safety.
+- **Play money only.** Chips are never bought, sold, or cashed out. This keeps the game clear of gambling rules and App Store gambling review. (Not legal advice.)
+
+## Trust and safety
+
+A stock moves only on what someone did, never on who they are. Abuse here doesn't need words, because a coordinated sell-off is itself the insult, so the protections cover every layer. All of these are v1 requirements unless marked otherwise.
+
+### Language
+
+- Copy says "back" or "hype", never "own" or "buy" a person: "You're backing $JAKE with 5 shares."
+- A ticker stands for a person's hype, not the person, in copy, onboarding, and marketing.
+
+### Text moderation
+
+- Every piece of user text passes moderation before it shows: display names, tickers, trade captions, news, and statements.
+- Two checks in order: a blocklist of known slurs (including inside tickers and abbreviations), then an AI check for what the blocklist misses.
+- The news classifier rejects any reference to race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability.
+
+### Pile-on detection
+
+- When several members sell one ticker within a short window with no news behind it, trading on that ticker pauses and its owner is notified privately. Thresholds are starting values to tune.
+- **Rule (starting values):** if at least max(3, 25% of the other members) distinct people back out of one ticker within 30 minutes, and there's no confirmed bad news about it in the last 24 hours, trading on it pauses (same 1-hour halt as the circuit breaker). The owner gets a private notice with freeze and block buttons.
+- A ticker owner can freeze their stock or block specific members from trading it.
+- Sells stay attributed to names. There is no anonymous selling.
+
+### Scope
+
+- Exchanges are invite-only, with a member cap (starting value: 20).
+- No public exchanges, no global leaderboard of people, and no trading strangers.
+- Signed-out visitors with the link see only a teaser: the exchange name, members' avatars, tickers, and prices. They never see the feed, captions, or news.
+- Profile pages live inside an exchange (`/x/[exchange]/[ticker]`) and show only that exchange's activity. There is no global profile page, so nothing from one group chat leaks into another.
+
+### Enforcement
+
+- Share images show only AI-written headlines, approved Street chatter templates, and numbers, never raw captions.
+- A report button on every caption, news item, and ticker. Reports go to the app owner, who removes content and bans repeat offenders.
+- Terms of service with zero tolerance for identity-based abuse, and contact information published in the app (before any public launch).
+
+### App Store requirements
+
+Apple's guideline 1.2 requires apps with user-generated content to filter objectionable material, let users report content and respond in a timely way, let users block abusive users, and publish contact information. It also warns that apps mainly used for objectifying real people or bullying may be removed. Source: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+### Open items
+
+- [x] Pile-on thresholds: see the rule under Pile-on detection
+- [x] How to ban a repeat offender: v1 has accounts, so ban the account (it applies in every exchange)
+
+## v1 build plan
+
+v1 ships in about 2 weeks of evenings: trading in week 1, news and verification in week 2.
+
+### Stack
+
+See CLAUDE.md for the full stack and visual tooling.
+
+- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email OTP (6-digit code) through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, news expiry, and thinning old price points.
+- **Frontend:** Next.js (React + TypeScript) on Vercel, mobile-first.
+- **Link preview images:** generated on the server so the preview always shows the current top mover.
+- **AI:** Claude Haiku 5.5 (`claude-haiku-5-5`) called from a Next.js server action, never from the browser.
+
+### Schedule
+
+- [ ] **Week 1:** accounts (email code sign-in, custom SMTP), ticker claim and avatar editor, create exchange, join and IPO, chips, buy and sell, bonding curve, hype decay, market factor with daily ticks, price history, feed with captions, leaderboard
+- [ ] **Week 2:** news posting, AI classifier and headlines, confirm and dispute, tier math, Street chatter (template library, notifications bell, feed items, card), link preview image, closing-bell card, craft details
+
+### Starting data model (to refine)
+
+| Table     | Holds                                                                              |
+| --------- | ---------------------------------------------------------------------------------- |
+| accounts  | One per signed-in person (id = auth user id): display name, ticker (unique, case-insensitive), ticker_changed_at, avatar options JSON, banned |
+| ticker_reservations | Tickers given up in a ticker change, held for 30 days before anyone else can claim them |
+| exchanges | One per group chat: id, name, time zone, closing-bell time, created_at |
+| members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until |
+| holdings  | Member × stock (another member in the same exchange): shares owned |
+| trades    | Member, stock, side, shares, price, optional caption, time |
+| price_points | Stock, time, price, fundamentals, hype, market, reason (trade, news, reversal, fine, tick, street chatter) |
+| market_events | Street chatter: stock, time, direction, % move, template id, rendered text |
+| notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
+| news      | Poster, stock, raw text, AI output, tier, direction, status, expires_at, time |
+| votes     | Member × news item: confirm or cap |
+| blocks    | Stock owner × member blocked from trading it |
+| reports   | Reporter, target (caption, news, ticker), reason, status |
+
+Everything references account and member ids, never the ticker text, so a ticker change is a one-row update. Stored AI headlines keep their original text.
+
+### Cut from v1
+
+Short selling, push notifications, photo receipts, data integrations, seasons, a native app, and any real money.
+
+### Launch and success metric
+
+- Launch in the owner's own group chats first, then the IIT baseball alumni group.
+- The number to watch: how many members who joined through someone else's link go on to create their own exchange.
+
+## Full app roadmap (v2+)
+
+Build these only if the v1 link spreads on its own.
+
+- **Earnings reports:** yes/no props about a ticker ("Will $JAKE be on time Saturday?"). Resolution jolts the stock and pays a dividend to shareholders.
+- **Photo receipts:** a photo attached to news raises it to the receipts tier.
+- **Audited news:** Strava or Apple Health data verifies fitness news automatically.
+- **Short selling,** for the friend who is clearly about to fumble.
+- **Seasons:** a monthly reset with an IPO day.
+- **Lore archive:** every past headline and big move, as the group's shared history.
+- **Native app and iMessage extension,** with push alerts on big swings and resolved news.
+
+## Competitive landscape
+
+Betting on friends with play money is crowded, but none of the apps found seem to have broken out. Buying shares in people has gone viral before, but only with real money, and it collapsed. Found through web search; app pages were not reviewed in depth.
+
+| Product                                                                                                                | What it is                                      | Relevance                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
+| [Called It](https://apps.apple.com/app/id6762042980)                                                                   | Friend-group predictions with virtual Cred      | Direct, but app install and groups required                           |
+| [Pulse](https://apps.apple.com/app/id6764238165)                                                                       | Private prediction markets with virtual credits | Direct, same install friction                                         |
+| [Bret](https://apps.apple.com/ca/app/bret/id6760554841)                                                                | AI structures a bet, group resolves it          | Similar AI-parsing idea                                               |
+| [Bernibets](https://apps.apple.com/us/app/id6761561613)                                                                | Social predictions for friend groups            | Same category                                                         |
+| [twiDAQ](https://apps.apple.com/us/app/twidaq/id1445334273)                                                            | Fantasy stock market for celebrities or friends | Closest to friends-as-stocks; reviews mention lag and broken features |
+| [Friend.tech](https://techcrunch.com/2023/08/21/friend-tech-hype-is-skyrocketing-but-will-it-actually-reach-the-stars) | Buy "keys" in people with crypto (2023)         | Proved the hook; Bloomberg reported its token fell 98%                |
+| BitClout (2021)                                                                                                        | Crypto tokens tied to real people               | Backlash and legal problems                                           |
+
+Also in the same category: Auracle, Friendly Wagers, OnlyOdds, BetMeNow, Sharps.
+
+**Where Friend Exchange differs:** no install, one link per group chat, play money only, consent by self-listing, and news that friends verify.
+
+## Open questions
+
+Decisions and their reasoning are recorded in `docs/friend-exchange-v1-design.md`.
+
+- [ ] Final product name
+- [x] Frontend framework: Next.js on Vercel
+- [x] AI model: Claude Haiku 5.5 from a Next.js server action
+- [x] Fundamentals floor: $1, with a "penny stock" badge below $5
+- [ ] Final tier percentages and the hype half-life (starting values set; tune after real play)
+- [x] Circuit-breaker halt: 1 hour (starting value)
+- [x] Confirmations: 2, or 1 when only 1–2 eligible voters exist
+- [x] News voting window: 24 hours (starting value)
+- [x] SEC fine: −3% of the poster's fundamentals, counted toward their daily cap
+- [x] Maximum members per exchange: 20 (starting value)
+- [ ] Where line boil goes, if anywhere (none in v1 for now; revisit once the static drawn UI exists)
+- [ ] Street chatter tuning: 20% daily chance, 2–5% size, and a 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
+- [ ] Write and approve the Street chatter template library (a few hundred lines, both directions)
