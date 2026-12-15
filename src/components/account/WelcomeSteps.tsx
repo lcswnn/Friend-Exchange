@@ -1,14 +1,13 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
-import { checkTicker, claimAccount, type FormState, type TickerStatus } from "@/app/(account)/actions";
+import { useState, useTransition } from "react";
+import { claimAccount, type FormState } from "@/app/(account)/actions";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { SketchField } from "@/components/sketch/SketchField";
 import { NAME_MAX, cleanTicker, nameSchema, tickerSchema } from "@/lib/account-rules";
 import { avatarFromSeed, type AvatarOptions } from "@/lib/avatar";
 import { AuthCard, FormMessage, textLink } from "./AuthCard";
 import { AvatarEditor } from "./AvatarEditor";
-
-const CHECK_DELAY_MS = 350;
+import { tickerHint, tickerProblem, useTickerStatus } from "./ticker-status";
 
 /** First-time setup: name and ticker, then avatar. Nothing is saved until the final button. */
 export function WelcomeSteps() {
@@ -116,42 +115,4 @@ export function WelcomeSteps() {
       </div>
     </AuthCard>
   );
-}
-
-type Live = TickerStatus | "checking" | null;
-
-/** Asks the server about a ticker shortly after typing stops. Late answers for older text are ignored. */
-function useTickerStatus(ticker: string): Live {
-  const [answer, setAnswer] = useState<{ ticker: string; status: TickerStatus } | null>(null);
-  useEffect(() => {
-    if (ticker.length < 2) return;
-    let stale = false;
-    const timer = setTimeout(async () => {
-      const status = await checkTicker(ticker).catch(() => "unknown" as const);
-      if (!stale) setAnswer({ ticker, status });
-    }, CHECK_DELAY_MS);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [ticker]);
-  if (ticker.length < 2) return null;
-  return answer?.ticker === ticker ? answer.status : "checking";
-}
-
-function tickerProblem(status: Live): string | undefined {
-  if (status === "taken") return "Taken. Try another.";
-  if (status === "blocked") return "That ticker's off the exchange. Try another.";
-  return undefined;
-}
-
-function tickerHint(ticker: string, status: Live) {
-  if (status === "checking") return "Checking…";
-  if (status === "available")
-    return (
-      <>
-        <span className="font-mono font-bold">${ticker}</span> is yours if you want it.
-      </>
-    );
-  return "2 to 5 letters.";
 }

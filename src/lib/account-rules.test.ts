@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTicker, codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "./account-rules";
+import { daysUntilTickerChange, cleanTicker, codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "./account-rules";
 
 const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, v: unknown) => schema.safeParse(v).success;
 
@@ -44,4 +44,16 @@ describe("ticker", () => {
     expect(cleanTicker("$ja-k3e!")).toBe("JAKE");
     expect(cleanTicker("jakeyyy")).toBe("JAKEY");
   });
+});
+
+describe("daysUntilTickerChange", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  it.each([
+    [null, 0],
+    ["2026-12-31T12:00:00Z", 30],
+    ["2026-12-31T11:00:00Z", 30],
+    ["2026-12-01T13:00:00Z", 1],
+    ["2026-12-01T12:00:00Z", 0],
+    ["2026-01-01T00:00:00Z", 0],
+  ])("changed at %s leaves %i days", (changedAt, days) => expect(daysUntilTickerChange(changedAt, now)).toBe(days));
 });

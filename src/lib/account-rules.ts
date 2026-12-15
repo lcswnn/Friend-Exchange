@@ -7,6 +7,8 @@ import { z } from "zod";
 
 export const NAME_MAX = 30;
 export const PASSWORD_MIN = 8;
+/** Days between ticker changes. Also how long a given-up ticker is held. Set in the database as private.ticker_wait(). */
+export const TICKER_WAIT_DAYS = 30;
 
 /** The password hash (bcrypt) ignores everything past 72 bytes. */
 const PASSWORD_MAX_BYTES = 72;
@@ -45,4 +47,11 @@ export const tickerSchema = z
 /** Live clean-up while someone types a ticker. */
 export function cleanTicker(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+}
+
+/** Whole days until a ticker can be changed again. 0 means now. */
+export function daysUntilTickerChange(changedAt: string | null, now = Date.now()): number {
+  if (!changedAt) return 0;
+  const day = 24 * 60 * 60 * 1000;
+  return Math.max(0, Math.ceil((Date.parse(changedAt) + TICKER_WAIT_DAYS * day - now) / day));
 }

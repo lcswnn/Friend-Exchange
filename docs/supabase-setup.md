@@ -10,10 +10,11 @@ Restart `pnpm dev` after changing it.
 
 ## 2. Database
 
-Open the **SQL Editor** in the Supabase dashboard and run these two files, in order:
+Open the **SQL Editor** in the Supabase dashboard and run these files, in order. If you've already run some, run only the new ones:
 
 1. `supabase/migrations/20261214000001_accounts.sql`
 2. `supabase/migrations/20261214000002_blocked_words.sql`
+3. `supabase/migrations/20261214000003_settings.sql` (changing your avatar and ticker)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
@@ -28,6 +29,8 @@ Under **Authentication**, in the settings for the **Email** provider:
 - **Email OTP length:** 6
 
 ## 4. Email text
+
+New free projects can't edit templates until custom SMTP is on, so do step 5 first if the page says so.
 
 Under **Authentication → Emails → Templates**, replace the message body of two templates. They must contain `{{ .Token }}`, which is the 6-digit code.
 

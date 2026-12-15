@@ -6,7 +6,7 @@ import { avatarFromSeed, avatarSchema, type AvatarOptions } from "./avatar";
 import type { Viewer } from "./routes";
 import { createClient } from "./supabase/server";
 
-export type Account = { name: string; ticker: string; avatar: AvatarOptions };
+export type Account = { name: string; ticker: string; avatar: AvatarOptions; /** Null if they still have their first ticker. */ tickerChangedAt: string | null };
 type Found = { viewer: Viewer; account: Account | null };
 
 /** Who this client is signed in as, and whether they've finished setup. */
@@ -17,9 +17,9 @@ export async function findViewer(supabase: SupabaseClient): Promise<Found> {
 
   const { data, error } = await supabase
     .from("accounts")
-    .select("display_name, ticker, avatar")
+    .select("display_name, ticker, ticker_changed_at, avatar")
     .eq("id", id)
-    .maybeSingle<{ display_name: string; ticker: string; avatar: unknown }>();
+    .maybeSingle<{ display_name: string; ticker: string; ticker_changed_at: string | null; avatar: unknown }>();
   if (error) throw new Error(`Couldn't load the account: ${error.message}`);
   if (!data) return { viewer: "needs-ticker", account: null };
 
@@ -29,6 +29,7 @@ export async function findViewer(supabase: SupabaseClient): Promise<Found> {
     account: {
       name: data.display_name,
       ticker: data.ticker,
+      tickerChangedAt: data.ticker_changed_at,
       avatar: avatar.success ? avatar.data : avatarFromSeed(data.ticker),
     },
   };

@@ -1,10 +1,11 @@
 "use server";
+import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { AuthError, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { findViewer } from "@/lib/account";
-import { codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "@/lib/account-rules";
+import { TICKER_WAIT_DAYS, codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "@/lib/account-rules";
 import { avatarSchema } from "@/lib/avatar";
 import { pendingEmail, type PendingFor } from "@/lib/pending-email";
 import { createClient } from "@/lib/supabase/server";
@@ -174,6 +175,8 @@ export async function checkTicker(raw: string): Promise<TickerStatus> {
 }
 
 const refusals: Record<string, FormState> = {
+  too_soon: { error: `You can only change your ticker every ${TICKER_WAIT_DAYS} days.` },
+  same: { fields: { ticker: "That's already your ticker." } },
   taken: { fields: { ticker: "Someone just took that one. Try another." } },
   blocked_ticker: { fields: { ticker: "That ticker's off the exchange. Try another." } },
   invalid_ticker: { fields: { ticker: "Tickers are 2 to 5 letters, A to Z." } },
@@ -194,5 +197,32 @@ export async function claimAccount(raw: { name: string; ticker: string; avatar: 
   if (data === "not_verified") redirect("/login");
   if (!error && refusals[data]) return refusals[data];
   console.error(`[account] claim: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+export async function changeTicker(raw: string): Promise<FormState> {
+  const ticker = tickerSchema.safeParse(raw);
+  if (!ticker.success) return refusals.invalid_ticker;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("change_ticker", { p_ticker: ticker.data });
+  if (data === "ok") {
+    refresh();
+    return { notice: `Done. You're now trading as $${ticker.data}.` };
+  }
+  if (!error && refusals[data]) return refusals[data];
+  console.error(`[account] change ticker: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+export async function updateAvatar(raw: unknown): Promise<FormState> {
+  const avatar = avatarSchema.safeParse(raw);
+  if (!avatar.success) return { error: OOPS };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_avatar", { p_avatar: avatar.data });
+  if (data === "ok") {
+    refresh();
+    return { notice: "Saved. That's you everywhere now." };
+  }
+  console.error(`[account] update avatar: ${error?.message ?? data}`);
   return { error: OOPS };
 }
