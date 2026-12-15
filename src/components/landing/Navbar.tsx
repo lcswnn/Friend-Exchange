@@ -21,26 +21,26 @@ export function Navbar() {
       strokeWidth={1.8}
       className="sticky top-0 z-40 overflow-x-clip bg-paper"
     >
-      <nav className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6" aria-label="Main">
-        <Link href="/" className="shrink-0 text-2xl leading-none sm:text-3xl">
+      <nav className="flex items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6 lg:gap-10" aria-label="Main">
+        <Link href="/" className="shrink-0 text-3xl leading-none lg:text-4xl">
           <span className="text-green-ink">Backed</span>
         </Link>
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-3 md:flex lg:gap-6">
           {tabs.map((t) => (
             <li key={t.href}>
-              <a href={t.href} className="group relative isolate inline-block rounded px-3 py-1 text-xl">
+              <a href={t.href} className="group relative isolate inline-block rounded px-3 py-1 text-xl lg:text-2xl">
                 <HoverHighlight seed={`nav-hover-${t.href}`} />
                 {t.label}
               </a>
             </li>
           ))}
         </ul>
-        <div className="ml-auto flex items-center gap-2 sm:gap-4">
-          <Link href="/login" className="group relative isolate hidden rounded px-3 py-1 text-xl sm:inline-block">
+        <div className="ml-auto flex items-center gap-3 sm:gap-6 lg:gap-8">
+          <Link href="/login" className="group relative isolate hidden rounded px-3 py-1 text-xl sm:inline-block lg:text-2xl">
             <HoverHighlight seed="nav-hover-login" />
             Log in
           </Link>
-          <SketchButton href="/signup" seed="nav-signup">
+          <SketchButton href="/signup" size="fit" seed="nav-signup" className="text-xl leading-tight lg:text-2xl lg:leading-tight">
             Sign up
           </SketchButton>
           <button
