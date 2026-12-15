@@ -8,11 +8,11 @@ import { StockCard } from "./StockCard";
 const steps = [
   {
     title: "Claim your ticker",
-    body: "Sign in with your email, pick a 2–5 letter ticker like $JAKE, and tweak your doodle. You list at $10.",
+    body: "Free sign up with your email address and claim a 2–5 letter ticker. Everyone's listing starts at $10.",
   },
   {
     title: "Back your friends",
-    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Add a one-line reason if you're feeling bold.",
+    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Include your reasoning if you'd like on why you did so.",
   },
   {
     title: "Post the news",
@@ -76,15 +76,11 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
 export function HowItWorks() {
   return (
     <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <SectionTitle
-        kicker="A run-through"
-        title="How it works"
-        seed="title-how"
-      />
+      <SectionTitle kicker="" title="How it works" seed="title-how" />
       <p className="mx-auto mb-10 max-w-2xl text-center text-2xl">
         Meet Jake, Maya, and Dev. They made an exchange for their group chat.
-        Their friends are trading their stocks based on what&apos;s been going on
-        recently.
+        Their friends are trading their stocks based on what&apos;s been going
+        on recently.
       </p>
 
       <ul className="grid gap-6 md:grid-cols-3">

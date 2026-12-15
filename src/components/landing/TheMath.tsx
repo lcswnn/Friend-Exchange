@@ -37,13 +37,21 @@ const guardrails = [
 export function TheMath() {
   return (
     <section id="the-math" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <SectionTitle kicker="No finance degree needed" title="The math" seed="title-math" />
+      <SectionTitle kicker="" title="The math" seed="title-math" />
 
-      <p className="mb-8 text-center font-mono text-xl font-bold sm:text-2xl">Price = Fundamentals × Hype × Market</p>
+      <p className="mb-8 text-center font-mono text-xl font-bold sm:text-2xl">
+        Price = Fundamentals × Hype × Market
+      </p>
 
       <ul className="grid gap-6 md:grid-cols-3">
         {factors.map((f, i) => (
-          <Sketch as="li" key={f.name} seed={`factor-${i}`} fill={theme.paper} className="p-5">
+          <Sketch
+            as="li"
+            key={f.name}
+            seed={`factor-${i}`}
+            fill={theme.paper}
+            className="p-5"
+          >
             <h3 className="text-3xl">{f.name}</h3>
             <p className="font-mono text-sm text-green-ink">{f.tag}</p>
             <p className="mt-3 text-lg leading-snug">{f.body}</p>
@@ -54,7 +62,10 @@ export function TheMath() {
       <div className="mt-14 grid gap-10 md:grid-cols-2">
         <div>
           <h3 className="mb-2 text-3xl">How big is the news?</h3>
-          <p className="mb-4 text-lg">AI sorts each post into a tier. It never picks the number; the game does.</p>
+          <p className="mb-4 text-lg">
+            AI sorts each post into a tier. It never picks the number; the game
+            does.
+          </p>
           <Sketch seed="tier-table" fill="#FFFFFF" className="p-4">
             <table className="w-full text-left">
               <thead>
@@ -78,11 +89,19 @@ export function TheMath() {
         </div>
         <div>
           <h3 className="mb-2 text-3xl">Guardrails</h3>
-          <p className="mb-4 text-lg">Built so it feels like hyping and roasting, never a pile-on.</p>
+          <p className="mb-4 text-lg">
+            Built so it feels like hyping and roasting, never a pile-on.
+          </p>
           <ul className="flex flex-col gap-3">
             {guardrails.map((g, i) => (
               <li key={i} className="flex gap-3 text-lg leading-snug">
-                <Sketch as="span" shape="circle" seed={`guard-${i}`} fill={theme.green} className="mt-1 size-4 shrink-0" />
+                <Sketch
+                  as="span"
+                  shape="circle"
+                  seed={`guard-${i}`}
+                  fill={theme.green}
+                  className="mt-1 size-4 shrink-0"
+                />
                 <span>{g}</span>
               </li>
             ))}
