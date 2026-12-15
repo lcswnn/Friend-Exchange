@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${patrickHand.variable} ${spaceMono.variable} antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${patrickHand.variable} ${spaceMono.variable} antialiased`}>
       <body className="min-h-screen">{children}</body>
     </html>
   );
