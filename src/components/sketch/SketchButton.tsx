@@ -1,39 +1,66 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { theme } from "@/lib/theme";
 import { HoverBurst, HoverHighlight } from "./HoverHighlight";
 import { Sketch } from "./Sketch";
 
-type Props = {
-  href: string;
+type Look = {
   children: ReactNode;
   variant?: "primary" | "ghost";
   size?: "md" | "lg";
   seed?: string;
-  className?: string;
 };
 
-/** A link drawn as a hand-sketched button. Primary = neon green, with pop marks on hover. Ghost = outline only, with a highlighter streak on hover. */
-export function SketchButton({ href, children, variant = "primary", size = "md", seed, className = "" }: Props) {
+const shell = "group inline-block rounded-md outline-offset-4 focus-visible:outline-2 focus-visible:outline-ink";
+
+/** Primary = neon green, with pop marks on hover. Ghost = outline only, with a highlighter streak on hover. */
+function Face({ children, variant = "primary", size = "md", seed }: Look) {
   const pad = size === "lg" ? "px-8 py-3 text-2xl" : "px-5 py-1.5 text-xl";
   const primary = variant === "primary";
   const hoverSeed = seed && `${seed}-hover`;
   return (
-    <Link
-      href={href}
-      className={`group inline-block rounded-md outline-offset-4 focus-visible:outline-2 focus-visible:outline-ink ${className}`}
+    <Sketch
+      as="span"
+      seed={seed}
+      fill={primary ? theme.green : undefined}
+      fillStyle="solid"
+      strokeWidth={primary ? 2 : 1.4}
+      className={`inline-flex items-center gap-2 whitespace-nowrap text-ink ${pad}`}
     >
-      <Sketch
-        as="span"
-        seed={seed}
-        fill={primary ? theme.green : undefined}
-        fillStyle="solid"
-        strokeWidth={primary ? 2 : 1.4}
-        className={`inline-flex items-center gap-2 whitespace-nowrap text-ink ${pad}`}
-      >
-        {primary ? <HoverBurst seed={hoverSeed} /> : <HoverHighlight seed={hoverSeed} />}
-        {children}
-      </Sketch>
+      {primary ? <HoverBurst seed={hoverSeed} /> : <HoverHighlight seed={hoverSeed} />}
+      {children}
+    </Sketch>
+  );
+}
+
+/** A link drawn as a hand-sketched button. */
+export function SketchButton({ href, className = "", ...look }: Look & { href: string; className?: string }) {
+  return (
+    <Link href={href} className={`${shell} ${className}`}>
+      <Face {...look} />
     </Link>
+  );
+}
+
+/** A real button (submits or runs something) with the same drawn look. */
+export function ActionButton({
+  children,
+  variant,
+  size,
+  seed,
+  className = "",
+  type = "button",
+  ...rest
+}: Look & Omit<ComponentProps<"button">, keyof Look>) {
+  return (
+    <button
+      type={type}
+      className={`${shell} cursor-pointer disabled:pointer-events-none disabled:opacity-60 ${className}`}
+      {...rest}
+    >
+      <Face variant={variant} size={size} seed={seed}>
+        {children}
+      </Face>
+    </button>
   );
 }

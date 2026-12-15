@@ -7,7 +7,7 @@ Dec 14, 2026 · @Lucas
 Friend Exchange is a play-money stock market where each person in a friend group is a stock. Prices move with what friends think (trading) and with what the person actually does (news).
 
 - **Audience:** friend groups in their early to mid 20s, played inside an existing group chat.
-- **Unit:** one exchange per group chat, shared as one link. No app install for v1. Users create an account (emailed 6-digit code) and can join several exchanges.
+- **Unit:** one exchange per group chat, shared as one link. No app install for v1. Users create an account (email + password, verified by email) and can join several exchanges.
 - **Goals for v1:** something finishable in about 2 weeks of evenings that still shows real craft, and that can spread by being pasted into group chats. Money is out of scope for now.
 - **Name:** Friend Exchange is a working title.
 
@@ -28,7 +28,7 @@ Friend Exchange is a play-money stock market where each person in a friend group
 | News input            | Free text, classified by a cheap AI model                        |
 | Who sets the numbers  | The AI only picks a category and tier. Game rules set the % move |
 | Verification          | Friends confirm or dispute. Verified news moves price more       |
-| Accounts              | Required in v1. Sign in with email + 6-digit code (Supabase email OTP, custom SMTP). "Continue with Google" shown only outside in-app browsers |
+| Accounts              | Required in v1. Sign in with email + password (Supabase Auth). New accounts must verify their email before they can play. Emails go through custom SMTP. "Continue with Google" shown only outside in-app browsers |
 | Identity              | One account = one globally unique ticker + one avatar, reused in every exchange it joins |
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
@@ -43,7 +43,7 @@ Friend Exchange is a play-money stock market where each person in a friend group
 A group creates one exchange, shares its link in the group chat, and every member lists themselves and trades the others.
 
 1. **Create.** Someone creates an exchange and copies its link into the group chat.
-2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign in with an emailed code. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
+2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign up with an email and password and verify the email, or log in. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
 3. **Chips.** Every member starts with 10,000 play chips in each exchange they join.
 4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
 5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
@@ -273,14 +273,14 @@ v1 ships in about 2 weeks of evenings: trading in week 1, news and verification 
 
 See CLAUDE.md for the full stack and visual tooling.
 
-- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email OTP (6-digit code) through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, news expiry, and thinning old price points.
+- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, news expiry, and thinning old price points.
 - **Frontend:** Next.js (React + TypeScript) on Vercel, mobile-first.
 - **Link preview images:** generated on the server so the preview always shows the current top mover.
 - **AI:** Claude Haiku 5.5 (`claude-haiku-5-5`) called from a Next.js server action, never from the browser.
 
 ### Schedule
 
-- [ ] **Week 1:** accounts (email code sign-in, custom SMTP), ticker claim and avatar editor, create exchange, join and IPO, chips, buy and sell, bonding curve, hype decay, market factor with daily ticks, price history, feed with captions, leaderboard
+- [ ] **Week 1:** accounts (email + password, verification email, password reset, custom SMTP), ticker claim and avatar editor, create exchange, join and IPO, chips, buy and sell, bonding curve, hype decay, market factor with daily ticks, price history, feed with captions, leaderboard
 - [ ] **Week 2:** news posting, AI classifier and headlines, confirm and dispute, tier math, Street chatter (template library, notifications bell, feed items, card), link preview image, closing-bell card, craft details
 
 ### Starting data model (to refine)

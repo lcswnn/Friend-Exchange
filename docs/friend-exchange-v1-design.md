@@ -4,7 +4,7 @@ Dec 14, 2026 · from a grill-with-ui session on Claude.md + App-Design-Doc.md
 
 ## Summary
 
-This records 23 decisions that settle what was left open or contradictory between `CLAUDE.md` and `App-Design-Doc.md` before coding starts. The biggest change is that **v1 has real accounts**: sign-in is an emailed 6-digit code, with a Google button outside in-app browsers. Each account has **one globally unique ticker and avatar**, and gets a separate **stock** in every exchange it joins. The price model is now concrete: **hype is a stored number** that buys push up and sells push down along a curve, and it decays toward 1.0 lazily. The **+20% / −10% limit is a daily cap on news moves** per stock, and fundamentals have a **$1 floor**. Price history is stored in a `price_points` table. On the visual side: no line boil for now, Patrick Hand plus Space Mono, and Open Peeps avatars with reroll and pickers. All of these decisions are folded into `App-Design-Doc.md`, which `CLAUDE.md` now `@`-imports so Claude Code loads it every session. This file keeps the reasoning and the rejected options; it is not imported.
+This records 23 decisions that settle what was left open or contradictory between `CLAUDE.md` and `App-Design-Doc.md` before coding starts. The biggest change is that **v1 has real accounts**: sign-in is email and password with a verification email, with a Google button outside in-app browsers. Each account has **one globally unique ticker and avatar**, and gets a separate **stock** in every exchange it joins. The price model is now concrete: **hype is a stored number** that buys push up and sells push down along a curve, and it decays toward 1.0 lazily. The **+20% / −10% limit is a daily cap on news moves** per stock, and fundamentals have a **$1 floor**. Price history is stored in a `price_points` table. On the visual side: no line boil for now, Patrick Hand plus Space Mono, and Open Peeps avatars with reroll and pickers. All of these decisions are folded into `App-Design-Doc.md`, which `CLAUDE.md` now `@`-imports so Claude Code loads it every session. This file keeps the reasoning and the rejected options; it is not imported.
 
 ## Terms
 
@@ -64,6 +64,8 @@ The recommendation was B. The owner chose real accounts instead. Why the options
 - The per-share hype step is a starting value in the config file. The prototype's step was 1/20 per share.
 
 ### 3. Sign-in is an emailed one-time code (Q4)
+
+> **Superseded on 2026-12-14 by the owner: email + password (option D), plus a verification email sent through Supabase Auth.** The Google button rule and the need for custom SMTP still stand. Known costs, accepted: a password to remember, and a password-reset flow to build. The original decision is kept below for its reasoning.
 
 **Decision:** email plus a 6-digit one-time code typed into the page (Supabase email OTP). A "Continue with Google" button is shown only when the page is not inside an in-app browser. A custom SMTP provider (e.g. Resend) is required, because Supabase's built-in sender is rate-limited to a few emails per hour.
 
@@ -155,8 +157,8 @@ The recommendation was B. The owner chose real accounts instead. Why the options
 
 ## Risks
 
-- **Email delivery:** sign-in depends on a custom SMTP provider. If its free tier, domain verification, or deliverability fails, nobody can join. Set it up early in week 1.
-- **Google inside in-app browsers:** detecting in-app browsers from the user agent is heuristic. If detection misses one, the Google button fails there, and the email code is the fallback.
+- **Email delivery:** signup verification and password resets depend on a custom SMTP provider. If its free tier, domain verification, or deliverability fails, nobody new can join. Set it up early in week 1.
+- **Google inside in-app browsers:** detecting in-app browsers from the user agent is heuristic. If detection misses one, the Google button fails there, and email + password is the fallback.
 - **Hype decay surprises holders:** waiting loses chips. The UI must explain "hype cooling off" or it will look like a bug.
 - **Slow pile-ons:** a sell-off spread over hours slips under the 30-minute window. Tune it after watching real groups.
 - **Single confirmer in 3-person groups:** one friend can confirm bad news alone. The daily −10% cap and the right of reply limit the damage.

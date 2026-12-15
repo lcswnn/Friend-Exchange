@@ -45,4 +45,6 @@ We will use:
 - `pnpm build`: production build
 - `pnpm lint`: ESLint
 - `pnpm test`: Vitest unit tests (`src/**/*.test.ts`)
+- `pnpm test:db`: database tests (`tests/db`). They run against a local copy of Supabase in Docker, never the hosted project: start Docker, then `pnpm db:start`. `pnpm db:reset` wipes it and reapplies `supabase/migrations`.
+- Connecting a hosted Supabase project: `docs/supabase-setup.md`.
 - Add packages with `pnpm add <pkg>` (or `pnpm add -D <pkg>` for dev tools).

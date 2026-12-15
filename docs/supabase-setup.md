@@ -1,0 +1,49 @@
+# Supabase setup
+
+How to connect the app to a hosted Supabase project. Do this once per project.
+
+## 1. Keys
+
+Copy `.env.local.example` to `.env.local` and fill in both values from the project's **Connect** or **API Keys** page. Use the **publishable** key. The app never needs the secret (service role) key, so leave it out. Git ignores `.env.local`.
+
+Restart `pnpm dev` after changing it.
+
+## 2. Database
+
+Open the **SQL Editor** in the Supabase dashboard and run these two files, in order:
+
+1. `supabase/migrations/20261214000001_accounts.sql`
+2. `supabase/migrations/20261214000002_blocked_words.sql`
+
+The second file lists slurs. It's the blocklist for names and tickers.
+
+If you'd rather use the command line: `pnpm exec supabase login`, `pnpm exec supabase link`, then `pnpm exec supabase db push`. Pick one way and stick with it, because the command line doesn't know about files you ran by hand.
+
+## 3. Sign-in settings
+
+Under **Authentication**, in the settings for the **Email** provider:
+
+- **Confirm email:** on
+- **Minimum password length:** 8
+- **Email OTP length:** 6
+
+## 4. Email text
+
+Under **Authentication → Emails → Templates**, replace the message body of two templates. They must contain `{{ .Token }}`, which is the 6-digit code.
+
+| Template | Subject | Body |
+| --- | --- | --- |
+| Confirm signup | Your Friend Exchange code | `supabase/templates/verify.html` |
+| Reset password | Reset your Friend Exchange password | `supabase/templates/reset.html` |
+
+## 5. Email delivery
+
+Supabase's built-in sender is for testing only. It sends 2 messages an hour, and only to members of the project's team. Before friends can join, set up custom SMTP (such as Resend) under **Authentication → Emails → SMTP Settings**. It needs a domain.
+
+## Local copy for tests
+
+`pnpm test:db` runs against a practice copy of Supabase in Docker, so tests never touch the hosted project. Docker Desktop must be running.
+
+- `pnpm db:start` and `pnpm db:stop`: start and stop it
+- `pnpm db:reset`: wipe it and reapply the migrations
+- Emails it "sends" show up at http://127.0.0.1:54324
