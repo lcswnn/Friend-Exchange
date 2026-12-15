@@ -6,7 +6,7 @@ import { WelcomeSteps } from "@/components/account/WelcomeSteps";
 import { getViewer } from "@/lib/account";
 import { redirectFor } from "@/lib/routes";
 
-export const metadata: Metadata = { title: "Claim your ticker · Friend Exchange" };
+export const metadata: Metadata = { title: "Claim your ticker · Backed" };
 
 export default function WelcomePage() {
   return (

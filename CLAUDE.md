@@ -4,7 +4,7 @@
 
 @App-Design-Doc.md
 
-App-Design-Doc.md is the source of truth for product rules. The import above loads it into every session. When this file and the spec disagree on product behavior, the spec wins. The reasoning and rejected options behind the spec's v1 decisions are in `docs/friend-exchange-v1-design.md`. It is not loaded automatically, so read it when you need to know why something was decided.
+App-Design-Doc.md is the source of truth for product rules. The import above loads it into every session. When this file and the spec disagree on product behavior, the spec wins. The reasoning and rejected options behind the spec's v1 decisions are in `docs/backed-v1-design.md`. It is not loaded automatically, so read it when you need to know why something was decided.
 
 ## What this project is
 

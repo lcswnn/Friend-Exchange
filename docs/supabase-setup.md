@@ -36,8 +36,8 @@ Under **Authentication → Emails → Templates**, replace the message body of t
 
 | Template | Subject | Body |
 | --- | --- | --- |
-| Confirm signup | Your Friend Exchange code | `supabase/templates/verify.html` |
-| Reset password | Reset your Friend Exchange password | `supabase/templates/reset.html` |
+| Confirm signup | Your Backed code | `supabase/templates/verify.html` |
+| Reset password | Reset your Backed password | `supabase/templates/reset.html` |
 
 ## 5. Email delivery
 

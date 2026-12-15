@@ -1,4 +1,4 @@
-# Friend Exchange v1: design decisions
+# Backed v1: design decisions
 
 Dec 14, 2026 · from a grill-with-ui session on Claude.md + App-Design-Doc.md
 
@@ -172,7 +172,7 @@ The recommendation was B. The owner chose real accounts instead. Why the options
 ## Open threads
 
 - Starting values to tune once real groups play: per-share hype step, hype half-life (3 days), tier percentages, closing-bell time, halt length, news window, pile-on thresholds, member cap (20).
-- Final product name (Friend Exchange is a working title).
+- Final product name (Backed is a working title).
 
 ## Added after the grill (Dec 14, 2026)
 

@@ -1,15 +1,15 @@
-# Friend Exchange: product spec
+# Backed: product spec
 
 Dec 14, 2026 · @Lucas
 
 ## Overview
 
-Friend Exchange is a play-money stock market where each person in a friend group is a stock. Prices move with what friends think (trading) and with what the person actually does (news).
+Backed is a play-money stock market where each person in a friend group is a stock. Prices move with what friends think (trading) and with what the person actually does (news).
 
 - **Audience:** friend groups in their early to mid 20s, played inside an existing group chat.
 - **Unit:** one exchange per group chat, shared as one link. No app install for v1. Users create an account (email + password, verified by email) and can join several exchanges.
 - **Goals for v1:** something finishable in about 2 weeks of evenings that still shows real craft, and that can spread by being pasted into group chats. Money is out of scope for now.
-- **Name:** Friend Exchange is a working title.
+- **Name:** Backed, as in backing your friends. This is the name for now, not final.
 
 **For Claude Code:** this doc is the source of truth for the product. Build v1 only (see the v1 build plan). Anything in the cut list or the full app roadmap is out of scope unless the owner says otherwise. Values marked "starting value" are meant to be tuned, so keep them in one config file.
 
@@ -343,11 +343,11 @@ Betting on friends with play money is crowded, but none of the apps found seem t
 
 Also in the same category: Auracle, Friendly Wagers, OnlyOdds, BetMeNow, Sharps.
 
-**Where Friend Exchange differs:** no install, one link per group chat, play money only, consent by self-listing, and news that friends verify.
+**Where Backed differs:** no install, one link per group chat, play money only, consent by self-listing, and news that friends verify.
 
 ## Open questions
 
-Decisions and their reasoning are recorded in `docs/friend-exchange-v1-design.md`.
+Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 
 - [ ] Final product name
 - [x] Frontend framework: Next.js on Vercel

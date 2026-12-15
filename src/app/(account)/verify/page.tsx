@@ -6,7 +6,7 @@ import { AuthCard } from "@/components/account/AuthCard";
 import { VerifyForm } from "@/components/account/VerifyForm";
 import { pendingEmail } from "@/lib/pending-email";
 
-export const metadata: Metadata = { title: "Check your email · Friend Exchange" };
+export const metadata: Metadata = { title: "Check your email · Backed" };
 
 export default function VerifyPage() {
   return (

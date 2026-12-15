@@ -63,7 +63,7 @@
 
 - [ ] Add Tailwind v4 `@theme` tokens (`--color-paper`, `--color-ink`, `--color-green`, `--color-green-ink`, `--color-red`; `--font-hand`, `--font-mono`).
 - [ ] Draw the body background: paper color plus two `linear-gradient` grids at 24px with ~7% ink, and a subtle SVG-noise grain. Add `scroll-behavior: smooth` and a reduced-motion override.
-- [ ] In `layout.tsx`, load Patrick Hand (weight 400) and Space Mono (400, 700) as CSS variables, and set the metadata title to "Friend Exchange".
+- [ ] In `layout.tsx`, load Patrick Hand (weight 400) and Space Mono (400, 700) as CSS variables, and set the metadata title to "Backed".
 - [ ] Verify: `npm run build` passes. Commit.
 
 ### Task 4: Drawn primitives

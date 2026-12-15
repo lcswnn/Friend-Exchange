@@ -5,7 +5,7 @@ import { TickerSettings } from "@/components/account/TickerSettings";
 import { getViewer } from "@/lib/account";
 import { daysUntilTickerChange } from "@/lib/account-rules";
 
-export const metadata: Metadata = { title: "Settings | Friend Exchange" };
+export const metadata: Metadata = { title: "Settings | Backed" };
 
 export default async function SettingsPage() {
   const { account } = await getViewer();

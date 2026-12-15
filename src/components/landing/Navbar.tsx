@@ -23,7 +23,7 @@ export function Navbar() {
     >
       <nav className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6" aria-label="Main">
         <Link href="/" className="shrink-0 text-2xl leading-none sm:text-3xl">
-          Friend <span className="text-green-ink">Exchange</span>
+          <span className="text-green-ink">Backed</span>
         </Link>
         <ul className="hidden items-center gap-1 md:flex">
           {tabs.map((t) => (

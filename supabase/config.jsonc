@@ -285,11 +285,11 @@
       // Both emails show a 6-digit code ({{ .Token }}) instead of a link. Paste the same files into the hosted dashboard.
       "template": {
         "confirmation": {
-          "subject": "Your Friend Exchange code",
+          "subject": "Your Backed code",
           "content_path": "./supabase/templates/verify.html"
         },
         "recovery": {
-          "subject": "Reset your Friend Exchange password",
+          "subject": "Reset your Backed password",
           "content_path": "./supabase/templates/reset.html"
         }
       },

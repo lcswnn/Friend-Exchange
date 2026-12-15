@@ -20,7 +20,7 @@ export function MarketHeader() {
     <header className="relative z-40">
       <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-6 sm:px-6 md:flex-nowrap">
         <Link href="/home" className="shrink-0 text-2xl leading-none min-[22rem]:text-3xl">
-          Friend <span className="text-green-ink">Exchange</span>
+          <span className="text-green-ink">Backed</span>
         </Link>
         <div className="relative order-last flex w-full min-w-0 items-center gap-3 md:order-none md:flex-1">
           <SearchBox />

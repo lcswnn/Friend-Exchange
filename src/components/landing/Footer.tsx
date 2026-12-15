@@ -18,7 +18,7 @@ export function Footer() {
         </SketchButton>
       </div>
       <Sketch shape="bottom" seed="footer-rule" className="mx-auto mt-16 h-2 max-w-md" />
-      <p className="mt-6 text-lg">Play money only. Never real money. Friend Exchange is a working title.</p>
+      <p className="mt-6 text-lg">Play money only. Never real money. Backed is a working title.</p>
     </footer>
   );
 }

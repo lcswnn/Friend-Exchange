@@ -15,7 +15,7 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Friend Exchange",
+  title: "Backed",
   description: "A play-money stock market where your friends are the stocks.",
 };
 

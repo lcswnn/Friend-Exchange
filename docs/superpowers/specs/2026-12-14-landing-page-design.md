@@ -30,7 +30,7 @@ Set up the Next.js project and build the page a signed-out or first-time visitor
 ## Decided by the owner
 
 - `/` is for visitors who aren't signed in or are visiting for the first time. Signed-in users will later be redirected to a dashboard.
-- **Navbar:** "Friend Exchange" plus three tabs on the left. **Log in** and **Sign up** (green) on the right.
+- **Navbar:** "Backed" plus three tabs on the left. **Log in** and **Sign up** (green) on the right.
 - **Tabs:** scroll to sections on the same page: **How it works** (a run-through example), **The math**, and **FAQ**.
 - **Hero:** a catchy line in the middle of the page, with a green primary button.
 - **Background:** warm paper color with faint grid-paper lines, light enough not to hurt readability.
