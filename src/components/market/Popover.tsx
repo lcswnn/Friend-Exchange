@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { HoverHighlight } from "@/components/sketch/HoverHighlight";
 import { Sketch } from "@/components/sketch/Sketch";
 import { theme } from "@/lib/theme";
+import { useLeave } from "./useLeave";
 
 type Props = {
   label: string;
@@ -24,24 +25,16 @@ export function Popover({ label, button, seed, pill, onOpen, children }: Props) 
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
 
+  useLeave(root, open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
-    const outside = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setOpen(false);
       trigger.current?.focus();
     };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
     document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape);
-    };
+    return () => document.removeEventListener("keydown", escape);
   }, [open]);
 
   return (

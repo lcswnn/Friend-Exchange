@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Patrick_Hand, Space_Mono } from "next/font/google";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import "./globals.css";
 
 const patrickHand = Patrick_Hand({
@@ -22,7 +23,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${patrickHand.variable} ${spaceMono.variable} antialiased`}>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        <ScrollToTop />
+        {children}
+      </body>
     </html>
   );
 }
