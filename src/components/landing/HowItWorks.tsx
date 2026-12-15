@@ -12,11 +12,11 @@ const steps = [
   },
   {
     title: "Back your friends",
-    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Include your reasoning if you'd like on why you did so.",
+    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Include your reasoning why you did so.",
   },
   {
     title: "Post the news",
-    body: "“jake finally ran the half marathon.” AI turns it into a headline, friends confirm it, and the stock moves.",
+    body: "When your friend does something newsworthy, post it. If your friends confirm it, the stock moves. If they dispute it, you get an SEC investigation.",
   },
 ];
 
