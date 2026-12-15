@@ -38,7 +38,7 @@ Set up the Next.js project and build the page a signed-out or first-time visitor
 ## Page structure
 
 1. **Navbar** (drawn bottom edge): logo text plus the tabs on the left; Log in (text button) and Sign up (green drawn button) on the right. On phones the tabs collapse into a drawn ☰ menu, and Sign up stays visible.
-2. **Hero:** the catchy line (draft: "YOUR FRIENDS ARE STOCKS NOW."), a subline (draft: "Back the ones crushing it. Watch the ones fumbling."), and a green **Claim your ticker** button. A small ticker tape of the three sample stocks scrolls above or below it.
+2. **Hero:** the catchy line (draft: "YOUR FRIENDS ARE STOCKS NOW."), a subline (draft: "Back the ones crushing it. Sell the ones fumbling."), and a green **Claim your ticker** button. A small ticker tape of the three sample stocks scrolls above or below it.
 3. **How it works** (`#how-it-works`): a run-through with three made-up friends, $JAKE, $MAYA, and $DEV.
    - Three sample **stock cards**, each with an Open Peeps avatar seeded by the ticker, the name, the $TICKER, the price (Space Mono), the change (green ▲ / red ▼), and a small drawn chart.
    - Three drawn steps: 1 Claim your ticker → 2 Back your friends → 3 Post the news.
@@ -51,7 +51,7 @@ Set up the Next.js project and build the page a signed-out or first-time visitor
 
 - **Paper:** a warm off-white background (starting value around `#FBF6EA`). A CSS grid of thin lines about every 24px at low opacity (starting value: ink at ~7%), plus a very subtle paper grain.
 - **Ink:** near-black (`#1A1A1A`) for text and Rough.js strokes.
-- **Green (primary):** a light near-neon green (starting value around `#3DF56B`) for primary buttons and up-moves. Text on green is black, because white on neon fails contrast. A slightly darker green is used for green *text* on paper, so it stays readable.
+- **Green (primary):** a light near-neon green (starting value around `#3DF56B`) for primary buttons and up-moves. Text on green is black, because white on neon fails contrast. A slightly darker green is used for green _text_ on paper, so it stays readable.
 - **Red:** for down-moves only (starting value around `#E5484D`).
 - **Fonts:** Patrick Hand for all text, Space Mono for tickers and every number. Both are loaded with `next/font`.
 - All colors live as theme tokens in one place.
