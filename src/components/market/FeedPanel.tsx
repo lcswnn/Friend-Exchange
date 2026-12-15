@@ -1,0 +1,147 @@
+"use client";
+import { Fragment, useState } from "react";
+import { ActionButton } from "@/components/sketch/SketchButton";
+import { Sketch } from "@/components/sketch/Sketch";
+import { ago, type FeedItem, type Stock } from "@/lib/market";
+import { theme } from "@/lib/theme";
+import { Change } from "./Change";
+import { Face } from "./Face";
+import { useMarket } from "./MarketProvider";
+
+const PAGE = 10;
+
+/** Everything that happens in the exchange, newest first: trades, news, big price moves, Street chatter, and new listings. */
+export function FeedPanel() {
+  const { exchange } = useMarket();
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <section>
+      <h2 className="text-3xl">The feed</h2>
+      {exchange.feed.length === 0 ? (
+        <p className="mt-2 text-lg">Quiet so far. Everything your friends do here shows up in this list.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-ink/15">
+          {exchange.feed.slice(0, shown).map((item) => (
+            <li key={item.key} className="flex gap-4 py-4">
+              <Item item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {exchange.feed.length > shown && (
+        <ActionButton variant="ghost" seed="feed-more" onClick={() => setShown(shown + PAGE)} className="mt-2">
+          Show older
+        </ActionButton>
+      )}
+    </section>
+  );
+}
+
+function Item({ item }: { item: FeedItem }) {
+  const { exchange } = useMarket();
+  const person = (id: string) => exchange.members.find((s) => s.id === id);
+  const about = person(item.about);
+  if (!about) return null;
+
+  if (item.kind === "trade") {
+    const who = person(item.who);
+    return who ? <TradeItem item={item} who={who} about={about} /> : null;
+  }
+  if (item.kind === "move" || item.kind === "listed") {
+    return (
+      <>
+        <Face person={about} size={52} />
+        <div className="min-w-0 flex-1 self-center">
+          <p className="text-xl leading-snug">
+            <WithTickers text={`$${about.ticker}`} />{" "}
+            {item.kind === "listed" ? (
+              <>
+                just listed at <span className="font-mono text-lg">$10.00</span>
+              </>
+            ) : (
+              <>
+                {item.changePct >= 0 ? "jumped" : "dropped"} <Change pct={item.changePct} className="text-lg" /> in a day, to{" "}
+                <span className="font-mono text-lg">${item.price.toFixed(2)}</span>
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-lg">
+            <Time minutes={item.minutesAgo} />
+          </p>
+        </div>
+      </>
+    );
+  }
+  if (item.kind === "news") {
+    return (
+      <>
+        <Face person={about} size={52} />
+        <div className="min-w-0 flex-1">
+          <p className="font-mono leading-snug font-bold wrap-break-word">
+            <WithTickers text={item.headline} />
+          </p>
+          <p className="mt-1 text-lg">
+            <Change pct={item.changePct} className="text-base" /> {item.status}, <Time minutes={item.minutesAgo} />
+          </p>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <Sketch as="span" aria-hidden shape="circle" seed="chatter" fill={theme.ink} fillStyle="hachure" hachureGap={6} className="flex size-13 shrink-0 items-center justify-center">
+        <span className="rounded-full bg-paper px-2 text-2xl leading-tight">?</span>
+      </Sketch>
+      <div className="min-w-0 flex-1">
+        <p className="text-xl leading-snug">
+          <WithTickers text={item.text} />
+        </p>
+        <p className="mt-1 text-lg">
+          <Change pct={item.changePct} className="text-base" /> Street chatter, <Time minutes={item.minutesAgo} />
+        </p>
+      </div>
+    </>
+  );
+}
+
+function TradeItem({ item, who, about }: { item: Extract<FeedItem, { kind: "trade" }>; who: Stock; about: Stock }) {
+  const { me } = useMarket();
+  return (
+    <>
+      <Face person={who} size={52} />
+      <div className="min-w-0 flex-1">
+        <p className="text-xl leading-snug">
+          {who.id === me ? "You" : who.name} {item.side === "back" ? "backed" : "backed out of"} <WithTickers text={`$${about.ticker}`} />{" "}
+          {item.side === "back" ? "with" : "by"} <span className="font-mono text-lg">{item.shares}</span> {item.shares === 1 ? "share" : "shares"}
+          {who.id === about.id && (
+            <Sketch as="span" seed="insider" fill={theme.green} strokeWidth={1.2} roughness={0.8} className="ml-2 inline-block px-2 text-base whitespace-nowrap">
+              Insider trading
+            </Sketch>
+          )}
+        </p>
+        {item.caption && <p className="text-xl leading-snug wrap-break-word">“{item.caption}”</p>}
+        <p className="mt-1 text-lg">
+          <span className="font-mono text-base">${item.price.toFixed(2)}</span> a share, <Time minutes={item.minutesAgo} />
+        </p>
+      </div>
+    </>
+  );
+}
+
+export function Time({ minutes }: { minutes: number }) {
+  return <span className="whitespace-nowrap">{ago(minutes)}</span>;
+}
+
+/** Text where each member's $TICKER opens their chart. */
+export function WithTickers({ text }: { text: string }) {
+  const { exchange, view } = useMarket();
+  return text.split(/(\$[A-Z]{2,5}\b)/).map((part, i) => {
+    const stock = exchange.members.find((s) => `$${s.ticker}` === part);
+    if (!stock) return <Fragment key={i}>{part}</Fragment>;
+    return (
+      <button key={i} type="button" onClick={() => view(stock.id)} className="cursor-pointer rounded font-mono font-bold underline decoration-ink/30 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ink">
+        {part}
+      </button>
+    );
+  });
+}

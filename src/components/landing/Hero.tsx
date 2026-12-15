@@ -1,7 +1,8 @@
 import { Sketch } from "@/components/sketch/Sketch";
 import { SketchButton } from "@/components/sketch/SketchButton";
+import { sampleStocks } from "@/lib/mock";
 import { theme } from "@/lib/theme";
-import { TickerTape } from "./TickerTape";
+import { TickerTape } from "@/components/market/TickerTape";
 
 export function Hero() {
   return (
@@ -43,7 +44,7 @@ export function Hero() {
         fill={theme.paper}
         className="mt-14 w-full max-w-3xl px-2"
       >
-        <TickerTape />
+        <TickerTape items={sampleStocks} label="Sample ticker tape" />
       </Sketch>
     </section>
   );

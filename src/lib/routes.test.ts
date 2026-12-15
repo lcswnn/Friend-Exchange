@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { redirectFor, type Viewer } from "./routes";
 
 const table: [Viewer, Record<string, string | null>][] = [
-  ["signed-out", { "/": null, "/login": null, "/signup": null, "/verify": null, "/reset": null, "/welcome": "/login", "/home": "/login" }],
-  ["needs-ticker", { "/": null, "/login": "/welcome", "/signup": "/welcome", "/verify": "/welcome", "/reset": "/welcome", "/welcome": null, "/home": "/welcome" }],
-  ["ready", { "/": "/home", "/login": "/home", "/signup": "/home", "/verify": "/home", "/reset": "/home", "/welcome": "/home", "/home": null }],
+  ["signed-out", { "/": null, "/login": null, "/signup": null, "/verify": null, "/reset": null, "/welcome": "/login", "/home": "/login", "/profile": "/login", "/settings": "/login" }],
+  ["needs-ticker", { "/": null, "/login": "/welcome", "/signup": "/welcome", "/verify": "/welcome", "/reset": "/welcome", "/welcome": null, "/home": "/welcome", "/profile": "/welcome", "/settings": "/welcome" }],
+  ["ready", { "/": "/home", "/login": "/home", "/signup": "/home", "/verify": "/home", "/reset": "/home", "/welcome": "/home", "/home": null, "/profile": null, "/settings": null }],
 ];
 
 describe.each(table)("%s", (viewer, rows) => {

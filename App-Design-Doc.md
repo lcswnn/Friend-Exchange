@@ -33,6 +33,9 @@ Friend Exchange is a play-money stock market where each person in a friend group
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
+| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the feed in the middle, who you're backing on the right. Your money is a chip in the top bar. One exchange at a time, with a switcher |
+| Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
+| Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
 | AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by a tool schema and re-checked with Zod |
 | Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
@@ -47,7 +50,7 @@ A group creates one exchange, shares its link in the group chat, and every membe
 3. **Chips.** Every member starts with 10,000 play chips in each exchange they join.
 4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
 5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
-6. **Feed.** Trades with reasons, news headlines, and Street chatter show in one feed. This feed is where most of the comedy lives.
+6. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason), news headlines, Street chatter, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.
 7. **Score.** Net worth = chips + holdings at current prices. The leaderboard ranks members by net worth.
 
 ### Share moments
@@ -248,7 +251,7 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 - Exchanges are invite-only, with a member cap (starting value: 20).
 - No public exchanges, no global leaderboard of people, and no trading strangers.
 - Signed-out visitors with the link see only a teaser: the exchange name, members' avatars, tickers, and prices. They never see the feed, captions, or news.
-- Profile pages live inside an exchange (`/x/[exchange]/[ticker]`) and show only that exchange's activity. There is no global profile page, so nothing from one group chat leaks into another.
+- Profile pages live inside an exchange (`/x/[exchange]/[ticker]`) and show only that exchange's activity. There is no global profile page, so nothing from one group chat leaks into another. `/profile` is your own page and only you can open it.
 
 ### Enforcement
 

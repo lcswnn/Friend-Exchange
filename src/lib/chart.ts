@@ -1,5 +1,6 @@
 import { scaleLinear } from "d3-scale";
 import { curveCatmullRom, line } from "d3-shape";
+import type { PricePoint } from "./market";
 
 export type ChartPath = { d: string; points: [number, number][] };
 
@@ -15,4 +16,36 @@ export function buildChartPath(values: number[], width: number, height: number, 
   const points = series.map((v, i) => [x(i), y(v)] as [number, number]);
   const d = line().curve(curveCatmullRom.alpha(0.5))(points) ?? "";
   return { d, points };
+}
+
+type Box = { width: number; height: number; left: number; right: number; top: number; bottom: number };
+
+/** A price line over time, with round-number price lines to draw behind it. */
+export function buildTimeChart(points: PricePoint[], box: Box) {
+  const prices = points.map((p) => p.price);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const room = (high - low) * 0.1 || 1;
+  const x = scaleLinear()
+    .domain([points[0].minutesAgo || 1, 0])
+    .range([box.left, box.width - box.right]);
+  const y = scaleLinear()
+    .domain([low - room, high + room])
+    .range([box.height - box.bottom, box.top]);
+  const at = points.map((p) => [x(p.minutesAgo), y(p.price)] as [number, number]);
+  return {
+    d: line().curve(curveCatmullRom.alpha(0.5))(at) ?? "",
+    points: at,
+    x: (minutesAgo: number) => x(minutesAgo),
+    ticks: y.ticks(4).map((price) => ({ price, y: y(price) })),
+  };
+}
+
+/** The point closest to a horizontal position. */
+export function nearest(points: [number, number][], x: number): number {
+  let best = 0;
+  points.forEach(([px], i) => {
+    if (Math.abs(px - x) < Math.abs(points[best][0] - x)) best = i;
+  });
+  return best;
 }

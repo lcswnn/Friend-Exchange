@@ -3,7 +3,7 @@ import { RoughChart } from "@/components/sketch/RoughChart";
 import { Sketch } from "@/components/sketch/Sketch";
 import type { SampleStock } from "@/lib/mock";
 import { theme } from "@/lib/theme";
-import { Change } from "./Change";
+import { Change } from "@/components/market/Change";
 
 /** Sample stock card: avatar tag, price, change, and a hand-drawn chart. */
 export function StockCard({ stock }: { stock: SampleStock }) {

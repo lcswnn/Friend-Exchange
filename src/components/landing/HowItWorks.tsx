@@ -1,7 +1,7 @@
 import { Sketch } from "@/components/sketch/Sketch";
 import { sampleFeed, sampleStocks, type SampleFeedItem } from "@/lib/mock";
 import { theme } from "@/lib/theme";
-import { Change } from "./Change";
+import { Change } from "@/components/market/Change";
 import { SectionTitle } from "./SectionTitle";
 import { StockCard } from "./StockCard";
 

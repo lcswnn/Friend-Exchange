@@ -6,10 +6,10 @@ import { roughPath } from "./rough";
 import { useSize } from "./useSize";
 import { Paths } from "./Paths";
 
-type Props = { values: number[]; seed: string; height?: number; color?: string; label: string };
+type Props = { values: number[]; seed: string; height?: number; color?: string; /** What the chart shows. Leave empty when the numbers are already written next to it. */ label: string; /** Shade under the line. */ area?: boolean };
 
 /** Smooth price line (D3 curve) drawn by hand with Rough.js, with a light hachure area under it. */
-export function RoughChart({ values, seed, height = 72, color = theme.greenInk, label }: Props) {
+export function RoughChart({ values, seed, height = 72, color = theme.greenInk, label, area: shaded = true }: Props) {
   const [ref, size] = useSize<HTMLDivElement>();
   const { line, area } = useMemo(() => {
     if (!size) return { line: [], area: [] };
@@ -18,7 +18,7 @@ export function RoughChart({ values, seed, height = 72, color = theme.greenInk, 
     const last = points.at(-1)!;
     const areaD = `${d} L${last[0]},${height - 2} L${points[0][0]},${height - 2} Z`;
     return {
-      area: roughPath(areaD, `${seed}-area`, {
+      area: !shaded ? [] : roughPath(areaD, `${seed}-area`, {
         stroke: "none",
         fill: color,
         fillStyle: "hachure",
@@ -29,10 +29,10 @@ export function RoughChart({ values, seed, height = 72, color = theme.greenInk, 
       }),
       line: roughPath(d, `${seed}-line`, { stroke: color, strokeWidth: 2.4, roughness: 0.9 }),
     };
-  }, [size, values, height, color, seed]);
+  }, [size, values, height, color, seed, shaded]);
 
   return (
-    <div ref={ref} className="w-full" style={{ height }} role="img" aria-label={label}>
+    <div ref={ref} className="w-full" style={{ height }} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
       {size && (
         <svg width={size.w} height={height} className="overflow-visible">
           <g opacity={0.35}>
