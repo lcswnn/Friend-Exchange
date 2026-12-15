@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { HoverHighlight } from "@/components/sketch/HoverHighlight";
 import { Sketch } from "@/components/sketch/Sketch";
 import { SketchButton } from "@/components/sketch/SketchButton";
 
@@ -27,14 +28,16 @@ export function Navbar() {
         <ul className="hidden items-center gap-1 md:flex">
           {tabs.map((t) => (
             <li key={t.href}>
-              <a href={t.href} className="rounded px-3 py-1 text-xl underline-offset-4 hover:underline">
+              <a href={t.href} className="group relative isolate inline-block rounded px-3 py-1 text-xl">
+                <HoverHighlight seed={`nav-hover-${t.href}`} />
                 {t.label}
               </a>
             </li>
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-2 sm:gap-4">
-          <Link href="/login" className="hidden text-xl underline-offset-4 hover:underline sm:inline">
+          <Link href="/login" className="group relative isolate hidden rounded px-3 py-1 text-xl sm:inline-block">
+            <HoverHighlight seed="nav-hover-login" />
             Log in
           </Link>
           <SketchButton href="/signup" seed="nav-signup">
@@ -42,13 +45,14 @@ export function Navbar() {
           </SketchButton>
           <button
             type="button"
-            className="md:hidden"
+            className="group md:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
           >
             <Sketch as="span" seed="nav-menu" className="block px-2.5 py-0.5 text-2xl">
+              <HoverHighlight seed="nav-hover-menu" />
               {open ? "×" : "☰"}
             </Sketch>
           </button>

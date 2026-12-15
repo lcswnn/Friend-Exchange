@@ -31,6 +31,12 @@ body {
   background-size: 24px 24px, 24px 24px, 160px 160px;
 }
 
+/* Text the user selects gets the same green marker as our highlights */
+::selection {
+  color: var(--color-ink);
+  background-color: var(--color-green);
+}
+
 /* Placeholder outline shown until Rough.js draws (and when JS is off) */
 .sketch:not([data-drawn]) {
   outline: 1.5px solid rgb(26 26 26 / 0.25);

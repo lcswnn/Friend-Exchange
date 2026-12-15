@@ -9,13 +9,13 @@ export function Hero() {
       <p className="mb-4 font-mono text-sm tracking-widest uppercase">Play money · Made for group chats</p>
       <h1 className="text-5xl leading-[1.05] sm:text-7xl">
         YOUR FRIENDS ARE{" "}
-        <Sketch as="span" shape="bottom" seed="hero-underline" stroke={theme.green} strokeWidth={5} roughness={2} className="inline-block px-1">
+        <Sketch as="span" shape="highlight" seed="hero-highlight" fill={theme.green} roughness={2} className="inline-block px-1">
           STOCKS
         </Sketch>{" "}
         NOW.
       </h1>
       <p className="mt-6 max-w-xl text-2xl sm:text-3xl">Back the ones crushing it. Watch the ones fumbling.</p>
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-6">
         <SketchButton href="/signup" size="lg" seed="hero-cta">
           Claim your ticker →
         </SketchButton>

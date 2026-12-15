@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { theme } from "@/lib/theme";
+import { HoverBurst, HoverHighlight } from "./HoverHighlight";
 import { Sketch } from "./Sketch";
 
 type Props = {
@@ -12,9 +13,11 @@ type Props = {
   className?: string;
 };
 
-/** A link drawn as a hand-sketched button. Primary = neon green with ink text. */
+/** A link drawn as a hand-sketched button. Primary = neon green, with pop marks on hover. Ghost = outline only, with a highlighter streak on hover. */
 export function SketchButton({ href, children, variant = "primary", size = "md", seed, className = "" }: Props) {
   const pad = size === "lg" ? "px-8 py-3 text-2xl" : "px-5 py-1.5 text-xl";
+  const primary = variant === "primary";
+  const hoverSeed = seed && `${seed}-hover`;
   return (
     <Link
       href={href}
@@ -23,11 +26,12 @@ export function SketchButton({ href, children, variant = "primary", size = "md",
       <Sketch
         as="span"
         seed={seed}
-        fill={variant === "primary" ? theme.green : undefined}
+        fill={primary ? theme.green : undefined}
         fillStyle="solid"
-        strokeWidth={variant === "primary" ? 2 : 1.4}
-        className={`inline-flex items-center gap-2 whitespace-nowrap text-ink transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:-rotate-1 group-active:translate-y-0 ${pad}`}
+        strokeWidth={primary ? 2 : 1.4}
+        className={`inline-flex items-center gap-2 whitespace-nowrap text-ink ${pad}`}
       >
+        {primary ? <HoverBurst seed={hoverSeed} /> : <HoverHighlight seed={hoverSeed} />}
         {children}
       </Sketch>
     </Link>
