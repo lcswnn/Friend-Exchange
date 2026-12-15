@@ -19,7 +19,7 @@ export function Navbar() {
       shape="bottom"
       seed="nav-edge"
       strokeWidth={1.8}
-      className="sticky top-0 z-40 bg-paper"
+      className="sticky top-0 z-40 overflow-x-clip bg-paper"
     >
       <nav className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6" aria-label="Main">
         <Link href="/" className="shrink-0 text-2xl leading-none sm:text-3xl">

@@ -69,6 +69,47 @@ input:autofill {
   }
 }
 
+/* Landing hero. --hero is the headline's font size, as big as the screen's width allows (and its height, when
+   that's short). The gaps are shares of it, so the whole stack keeps its proportions at every size. */
+.hero {
+  --hero: max(3rem, min(23.5vw, 15svh));
+  /* Less below, because the next section brings its own space. */
+  padding-block: calc(var(--hero) * 0.5) calc(var(--hero) * 0.2);
+}
+.hero-title {
+  font-size: var(--hero);
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+}
+.hero-pitch {
+  margin-top: calc(var(--hero) * 0.28);
+  font-size: 1.625rem;
+  line-height: 1.15;
+}
+@media (width >= 40rem) {
+  .hero {
+    --hero: max(5rem, min(13.4vw, 25svh, 11rem));
+  }
+  .hero-pitch {
+    font-size: clamp(1.375rem, calc(var(--hero) * 0.19), 2rem);
+  }
+}
+
+/* The green marker swipes across the headline once, when the page loads. */
+@keyframes marker-swipe {
+  from {
+    clip-path: inset(-10% 110% -10% -10%);
+  }
+  to {
+    clip-path: inset(-10%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marker-swipe {
+    animation: marker-swipe 450ms 500ms ease-out both;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

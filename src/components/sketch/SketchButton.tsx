@@ -7,7 +7,8 @@ import { Sketch } from "./Sketch";
 type Look = {
   children: ReactNode;
   variant?: "primary" | "ghost";
-  size?: "md" | "lg";
+  /** "fit" takes its size from the text around it. */
+  size?: "md" | "lg" | "fit";
   seed?: string;
 };
 
@@ -15,7 +16,7 @@ const shell = "group inline-block rounded-md outline-offset-4 focus-visible:outl
 
 /** Primary = neon green, with pop marks on hover. Ghost = outline only, with a highlighter streak on hover. */
 function Face({ children, variant = "primary", size = "md", seed }: Look) {
-  const pad = size === "lg" ? "px-8 py-3 text-2xl" : "px-5 py-1.5 text-xl";
+  const pad = { md: "px-5 py-1.5 text-xl", lg: "px-8 py-3 text-2xl", fit: "px-[1.2em] py-[0.45em]" }[size];
   const primary = variant === "primary";
   const hoverSeed = seed && `${seed}-hover`;
   return (

@@ -15,29 +15,49 @@ export const sampleStocks: SampleStock[] = [
     price: 14.2,
     changePct: 12.4,
     tagline: "Finally ran the half marathon",
-    history: [10, 10.1, 9.9, 10.3, 10.6, 10.4, 11.0, 11.3, 11.1, 11.9, 12.6, 12.4, 13.1, 13.8, 14.2],
+    history: [
+      10, 10.1, 9.9, 10.3, 10.6, 10.4, 11.0, 11.3, 11.1, 11.9, 12.6, 12.4, 13.1,
+      13.8, 14.2,
+    ],
   },
   {
     ticker: "MAYA",
     name: "Maya",
     price: 11.05,
     changePct: 2.1,
-    tagline: "Insider trading enthusiast",
-    history: [10, 10.4, 10.2, 10.7, 10.5, 10.9, 10.6, 10.8, 11.2, 10.9, 10.8, 11.0, 11.05],
+    tagline: "Made desserts for the party. Sooo yummy!",
+    history: [
+      10, 10.4, 10.2, 10.7, 10.5, 10.9, 10.6, 10.8, 11.2, 10.9, 10.8, 11.0,
+      11.05,
+    ],
   },
   {
     ticker: "DEV",
     name: "Dev",
     price: 9.1,
     changePct: -4.2,
-    tagline: "Said he'd be there in 5 (40 min ago)",
-    history: [10, 10.2, 10.5, 10.3, 10.1, 9.8, 9.9, 9.6, 9.7, 9.5, 9.6, 9.3, 9.1],
+    tagline: "Said he'd be here 40 minutes ago. Sorry!",
+    history: [
+      10, 10.2, 10.5, 10.3, 10.1, 9.8, 9.9, 9.6, 9.7, 9.5, 9.6, 9.3, 9.1,
+    ],
   },
 ];
 
 export type SampleFeedItem =
-  | { kind: "news"; headline: string; detail: string; ticker: string; changePct: number }
-  | { kind: "trade"; who: string; ticker: string; shares: number; caption: string }
+  | {
+      kind: "news";
+      headline: string;
+      detail: string;
+      ticker: string;
+      changePct: number;
+    }
+  | {
+      kind: "trade";
+      who: string;
+      ticker: string;
+      shares: number;
+      caption: string;
+    }
   | { kind: "chatter"; text: string; ticker: string; changePct: number };
 
 export const sampleFeed: SampleFeedItem[] = [
@@ -48,7 +68,13 @@ export const sampleFeed: SampleFeedItem[] = [
     ticker: "JAKE",
     changePct: 10,
   },
-  { kind: "trade", who: "Maya", ticker: "JAKE", shares: 5, caption: "he actually did it" },
+  {
+    kind: "trade",
+    who: "Maya",
+    ticker: "JAKE",
+    shares: 5,
+    caption: "he actually did it",
+  },
   {
     kind: "chatter",
     text: "A retired dentist in Tampa dumped 40 shares of $DEV after mistaking it for a crypto coin.",
@@ -68,7 +94,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What news is off-limits?",
-    a: "Health, breakups, bodies, money, job losses, and anything about race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability. Those posts get rejected: \"This one's off the exchange.\"",
+    a: 'Health, breakups, bodies, money, job losses, and anything about race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability. Those posts get rejected: "This one\'s off the exchange."',
   },
   {
     q: "What stops everyone piling on one person?",

@@ -24,8 +24,12 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
   if (item.kind === "news") {
     return (
       <Sketch as="li" seed={`feed-${i}`} fill="#FFFFFF" className="p-4">
-        <p className="font-mono text-xs tracking-widest uppercase">News · {item.detail}</p>
-        <p className="mt-1 font-mono text-base font-bold leading-snug sm:text-lg">{item.headline}</p>
+        <p className="font-mono text-xs tracking-widest uppercase">
+          News · {item.detail}
+        </p>
+        <p className="mt-1 font-mono text-base font-bold leading-snug sm:text-lg">
+          {item.headline}
+        </p>
         <Change pct={item.changePct} className="mt-1 inline-block text-sm" />
       </Sketch>
     );
@@ -34,7 +38,8 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
     return (
       <Sketch as="li" seed={`feed-${i}`} fill={theme.paper} className="p-4">
         <p className="text-xl">
-          <span className="font-bold">{item.who}</span> backed <span className="font-mono font-bold">${item.ticker}</span>{" "}
+          <span className="font-bold">{item.who}</span> backed{" "}
+          <span className="font-mono font-bold">${item.ticker}</span>{" "}
           <span className="font-mono">×{item.shares}</span>
         </p>
         <p className="mt-1 text-lg italic">“{item.caption}”</p>
@@ -42,9 +47,23 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
     );
   }
   return (
-    <Sketch as="li" seed={`feed-${i}`} fill={theme.paper} fillStyle="hachure" hachureGap={9} className="p-4">
+    <Sketch
+      as="li"
+      seed={`feed-${i}`}
+      fill={theme.paper}
+      fillStyle="hachure"
+      hachureGap={9}
+      className="p-4"
+    >
       <p>
-        <Sketch as="span" seed="chatter-tag" fill={theme.green} strokeWidth={1.2} roughness={0.8} className="inline-block px-3 py-1.5 font-mono text-xs font-bold tracking-widest uppercase">
+        <Sketch
+          as="span"
+          seed="chatter-tag"
+          fill={theme.green}
+          strokeWidth={1.2}
+          roughness={0.8}
+          className="inline-block px-3 py-1.5 font-mono text-xs font-bold tracking-widest uppercase"
+        >
           Street chatter
         </Sketch>
       </p>
@@ -57,14 +76,24 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
 export function HowItWorks() {
   return (
     <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <SectionTitle kicker="A run-through" title="How it works" seed="title-how" />
+      <SectionTitle
+        kicker="A run-through"
+        title="How it works"
+        seed="title-how"
+      />
       <p className="mx-auto mb-10 max-w-2xl text-center text-2xl">
-        Meet Jake, Maya, and Dev. They made an exchange for their group chat. Here&apos;s one Tuesday.
+        Meet Jake, Maya, and Dev. They made an exchange for their group chat.
+        Their friends are trading their stocks based on what&apos;s been going on
+        recently.
       </p>
 
       <ul className="grid gap-6 md:grid-cols-3">
         {sampleStocks.map((s, i) => (
-          <li key={s.ticker} className="reveal" style={{ animationDelay: `${i * 80}ms` }}>
+          <li
+            key={s.ticker}
+            className="reveal"
+            style={{ animationDelay: `${i * 80}ms` }}
+          >
             <StockCard stock={s} />
           </li>
         ))}
@@ -73,7 +102,12 @@ export function HowItWorks() {
       <ol className="mt-16 grid gap-6 md:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex gap-4">
-            <Sketch shape="circle" seed={`step-${i}`} fill={theme.green} className="flex size-12 shrink-0 items-center justify-center font-mono text-xl font-bold">
+            <Sketch
+              shape="circle"
+              seed={`step-${i}`}
+              fill={theme.green}
+              className="flex size-12 shrink-0 items-center justify-center font-mono text-xl font-bold"
+            >
               {i + 1}
             </Sketch>
             <div>

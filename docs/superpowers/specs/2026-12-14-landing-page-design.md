@@ -2,6 +2,8 @@
 
 Dec 14, 2026 · short design (small job: project setup + one page)
 
+> **Updated Dec 15, 2026 (hero only).** The owner asked for a hero that is only words. It replaces the Hero in "Page structure" below; every other section is unchanged. "YOUR FRIENDS ARE GOING PUBLIC" is one centered stack with the subline and one button under it (four headline lines on a phone, two on wider screens), with no ticker tape or charts. Gaps are shares of the headline size. The green marker swipes across PUBLIC once on load.
+
 ## Intent
 
 Set up the Next.js project and build the page a signed-out or first-time visitor lands on, so the owner can see the visual style for real: Rough.js hand-drawn borders, the paper and grid background, the neon-leaning green, the Patrick Hand and Space Mono fonts, Open Peeps avatars, and a drawn chart. It is also the real public front door: it explains the game and gets people to sign up.
