@@ -18,7 +18,7 @@ This records 23 decisions that settle what was left open or contradictory betwee
 | Fundamentals | The news-driven part of price; starts at $10, changes only on news, floor $1. | base price |
 | Hype | The trading-driven multiplier on fundamentals; starts at 1.0, never below 1.0, decays toward 1.0. | momentum, demand |
 | Back / Back out | In-app wording for buying and selling shares of a ticker. | own, buy a person, escape |
-| Chips | Play money; 10,000 per member per exchange at join; never bought or cashed out. | coins, dollars, credits |
+| Chips | Play money; 1,000 per member per exchange at join; never bought or cashed out. | coins, dollars, credits |
 
 ## Why
 

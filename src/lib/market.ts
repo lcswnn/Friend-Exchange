@@ -46,7 +46,7 @@ export type Exchange = {
 };
 
 export const DAY = 24 * 60;
-export const START_CHIPS = 10_000;
+export const START_CHIPS = 1_000;
 
 export const RANGES = { "1D": DAY, "1W": 7 * DAY, All: Infinity } as const;
 export type Range = keyof typeof RANGES;

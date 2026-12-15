@@ -51,13 +51,13 @@ describe("trending", () => {
 
 describe("money", () => {
   it("adds chips and holdings at current prices", () => {
-    const m = money({ ...group, chips: 9_000, holdings: [{ id: "jake", shares: 10, paid: 12 }] });
-    expect(m.netWorth).toBeCloseTo(9_142);
-    expect(m.allTime).toBeCloseTo(-858);
+    const m = money({ ...group, chips: 900, holdings: [{ id: "jake", shares: 10, paid: 12 }] });
+    expect(m.netWorth).toBeCloseTo(1_042);
+    expect(m.allTime).toBeCloseTo(42);
     expect(m.backing[0].gain).toBeCloseTo(22);
   });
   it("is all chips when you back nobody", () => {
-    expect(money({ ...group, chips: 10_000, holdings: [] })).toMatchObject({ netWorth: 10_000, invested: 0, today: 0, allTime: 0 });
+    expect(money({ ...group, chips: 1_000, holdings: [] })).toMatchObject({ netWorth: 1_000, invested: 0, today: 0, allTime: 0 });
   });
   it("skips a holding in someone who has left", () => {
     expect(money({ ...group, holdings: [{ id: "gone", shares: 1, paid: 1 }] }).backing).toEqual([]);

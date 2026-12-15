@@ -12,7 +12,7 @@ const steps = [
   },
   {
     title: "Back your friends",
-    body: "You get 10,000 play chips. Back the friends you believe in, back out of the ones fumbling. Add a one-line reason if you're feeling bold.",
+    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Add a one-line reason if you're feeling bold.",
   },
   {
     title: "Post the news",

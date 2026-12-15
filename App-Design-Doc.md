@@ -47,7 +47,7 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 1. **Create.** Someone creates an exchange and copies its link into the group chat.
 2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign up with an email and password and verify the email, or log in. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
-3. **Chips.** Every member starts with 10,000 play chips in each exchange they join.
+3. **Chips.** Every member starts with 1,000 play chips in each exchange they join.
 4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
 5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
 6. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason), news headlines, Street chatter, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.

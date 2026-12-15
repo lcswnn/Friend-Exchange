@@ -25,7 +25,7 @@ export function TickerTape({ items, label }: { items: TapeItem[]; label: string 
       <motion.div
         className="flex w-max"
         animate={reduce ? undefined : { x: ["0%", "-50%"] }}
-        transition={{ duration: row.length * 2.4, ease: "linear", repeat: Infinity }}
+        transition={{ duration: row.length * 4, ease: "linear", repeat: Infinity }}
       >
         {list("a")}
         {list("b")}

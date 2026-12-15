@@ -6,18 +6,19 @@ import { Sketch } from "./Sketch";
  * Both need a `group` ancestor and a `relative isolate` parent.
  */
 
-/** Green highlighter streak that swipes in left to right. Multiply keeps ink outlines visible through the marker. */
+/**
+ * Green highlighter streak that swipes in left to right. Multiply keeps ink outlines visible through the marker.
+ * The streak runs a little past the button, so the clipped wrapper is wider than it: Safari only repaints the
+ * clipped element's own box, and leaves any ink outside it on the page after the streak hides.
+ */
 export function HoverHighlight({ seed }: { seed?: string }) {
   return (
-    <Sketch
-      as="span"
+    <span
       aria-hidden
-      shape="highlight"
-      seed={seed}
-      fill={theme.green}
-      roughness={2}
-      className="pointer-events-none absolute inset-0 -z-10 mix-blend-multiply transition-[clip-path] duration-200 ease-out [clip-path:inset(-10%_110%_-10%_-10%)] group-hover:[clip-path:inset(-10%)] group-focus-visible:[clip-path:inset(-10%)] motion-reduce:transition-none"
-    />
+      className="pointer-events-none absolute inset-y-0 -inset-x-3 -z-10 mix-blend-multiply transition-[clip-path] duration-200 ease-out [clip-path:inset(0_100%_0_0)] group-hover:[clip-path:inset(0)] group-focus-visible:[clip-path:inset(0)] motion-reduce:transition-none"
+    >
+      <Sketch as="span" shape="highlight" seed={seed} fill={theme.green} roughness={2} className="absolute inset-y-0 inset-x-3" />
+    </span>
   );
 }
 

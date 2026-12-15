@@ -60,7 +60,7 @@ export const sampleFeed: SampleFeedItem[] = [
 export const faqs: { q: string; a: string }[] = [
   {
     q: "Is this real money?",
-    a: "No. It's play chips only. Everyone starts with 10,000 chips in each exchange they join. Chips are never bought, sold, or cashed out.",
+    a: "No. It's play chips only. Everyone starts with 1,000 chips in each exchange they join. Chips are never bought, sold, or cashed out.",
   },
   {
     q: "Can someone list me without asking?",
