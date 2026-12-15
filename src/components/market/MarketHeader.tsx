@@ -19,7 +19,9 @@ export function MarketHeader() {
   return (
     <header className="relative z-40">
       <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-6 sm:px-6 md:flex-nowrap">
-        <Link href="/home" className="shrink-0 text-2xl leading-none min-[22rem]:text-3xl">
+        {/* Past 88rem the row stops growing and leaves space beside it. Moving left by half of that space keeps the logo
+            centered between the edge of the screen and the search box. */}
+        <Link href="/home" className="shrink-0 -translate-x-[calc(max(0px,100vw-88rem)/4)] text-2xl leading-none min-[22rem]:text-3xl">
           <span className="text-green-ink">Backed</span>
         </Link>
         <div className="relative order-last flex w-full min-w-0 items-center gap-3 md:order-none md:flex-1">
