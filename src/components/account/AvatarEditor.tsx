@@ -1,5 +1,5 @@
 "use client";
-import { Avatar } from "@/components/Avatar";
+import { AvatarPortrait } from "@/components/AvatarPortrait";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
 import { AVATAR_PARTS, cyclePart, type AvatarOptions, type AvatarPart } from "@/lib/avatar";
@@ -19,9 +19,7 @@ type Props = { avatar: AvatarOptions; onChange: (next: AvatarOptions) => void; o
 export function AvatarEditor({ avatar, onChange, onReroll }: Props) {
   return (
     <div className="flex flex-col items-center gap-4">
-      <Sketch shape="circle" seed="avatar-editor" fill="#FFFFFF" className="p-3">
-        <Avatar options={avatar} size={144} />
-      </Sketch>
+      <AvatarPortrait options={avatar} seed="avatar-editor" />
       <ActionButton variant="ghost" seed="reroll" onClick={onReroll}>
         Reroll
       </ActionButton>
