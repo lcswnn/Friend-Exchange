@@ -17,7 +17,7 @@ const sharesText = (n: number) => (n === 1 ? "1 share" : `${n.toLocaleString("en
 
 /** Back someone, or back out: pick a number of shares, see the chips, press the button. On your own stock you can only back out. */
 export function TradePanel({ stock }: { stock: Stock }) {
-  const { exchange, me } = useMarket();
+  const { exchange, me, aiOn } = useMarket();
   const held = exchange.holdings.find((h) => h.id === stock.id)?.shares ?? 0;
   const own = stock.id === me;
   const [wanted, setWanted] = useState<Order["side"]>("back");
@@ -122,7 +122,7 @@ export function TradePanel({ stock }: { stock: Stock }) {
             <Summary order={order} quote={quote} stock={stock} />
           </p>
         </div>
-        {stock.captionsHidden ? (
+        {stock.captionsHidden || !aiOn ? (
           <p role="alert" className="mt-1 mb-2 min-h-6 text-lg leading-6 text-red-ink">
             {result.error}
           </p>

@@ -18,14 +18,14 @@ const PAGE = 10;
 
 /** Everything that happens in the exchange, newest first: trades, news, big price moves, Street chatter, and new listings. */
 export function FeedPanel() {
-  const { exchange, newsOn } = useMarket();
+  const { exchange, aiOn } = useMarket();
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="text-4xl leading-tight">The feed</h1>
         <ExchangePicker />
       </div>
-      {newsOn && <PostNews key={`news ${exchange.id}`} />}
+      {aiOn && <PostNews key={`news ${exchange.id}`} />}
       <FeedList key={exchange.id} />
     </div>
   );
@@ -120,6 +120,13 @@ function Item({ item }: { item: FeedItem }) {
   );
 }
 
+/** What happened to a reason that isn't showing, told only to whoever wrote it. */
+const reasonNote = {
+  waiting: "Checking your reason. Friends see it in a moment.",
+  refused: "Your reason was off the exchange, so nobody saw it.",
+  unchecked: "We couldn't check your reason, so nobody saw it.",
+};
+
 function TradeItem({ item, who, about }: { item: Extract<FeedItem, { kind: "trade" }>; who: Stock; about: Stock }) {
   const { me } = useMarket();
   return (
@@ -136,6 +143,7 @@ function TradeItem({ item, who, about }: { item: Extract<FeedItem, { kind: "trad
           )}
         </p>
         {item.caption && <p className="text-xl leading-snug wrap-break-word">“{item.caption}”</p>}
+        {item.captionState && <p className="text-lg leading-snug italic">{reasonNote[item.captionState]}</p>}
         <p className="mt-1 text-lg">
           <span className="font-mono text-base">${item.price.toFixed(2)}</span> a share, <Time minutes={item.minutesAgo} />
           {item.caption && who.id !== me && <Report person={who} trade={Number(item.key.replace("trade-", ""))} before={<Dot />} />}

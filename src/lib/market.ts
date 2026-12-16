@@ -49,7 +49,7 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
       /** The subject's reply. */
       statement?: string;
     }
-  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption?: string }
+  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption?: string; /** Only on your own trades: your reason isn't showing to anyone else. */ captionState?: "waiting" | "refused" | "unchecked" }
   | { kind: "chatter"; text: string; changePct: number }
   /** A price that has moved a lot in a day. */
   | { kind: "move"; changePct: number; price: number }

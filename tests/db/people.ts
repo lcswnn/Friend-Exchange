@@ -80,8 +80,12 @@ export async function group(size: number) {
   expect(status).toBe("ok");
   for (const p of people.slice(1)) expect(await p.call("join_exchange", { p_code: code })).toEqual({ status: "ok", id });
   const look = async (p: Person) => (await p.call("my_market")).exchanges.find((e: { id: string }) => e.id === id);
-  const trade = (who: Person, about: Person, side: "back" | "out", shares: number, more = {}) =>
-    who.call("trade", { p_exchange: id, p_person: about.id, p_side: side, p_shares: shares, p_caption: null, p_shown: null, ...more });
+  /** A reason passes its check right away, as if our server had asked the AI. */
+  const trade = async (who: Person, about: Person, side: "back" | "out", shares: number, more = {}) => {
+    const done = await who.call("trade", { p_exchange: id, p_person: about.id, p_side: side, p_shares: shares, p_caption: null, p_shown: null, ...more });
+    if (done.check) expect((await admin.rpc("finish_caption", { p_trade: done.check.trade, p_verdict: "shown" })).data).toBe("ok");
+    return done;
+  };
   const quote = (who: Person, about: Person, side: "back" | "out", shares: number) =>
     who.call("trade_quote", { p_exchange: id, p_person: about.id, p_side: side, p_shares: shares });
   const member = (p: Person) => `(select id from public.members where exchange_id = '${id}' and account_id = '${p.id}')`;

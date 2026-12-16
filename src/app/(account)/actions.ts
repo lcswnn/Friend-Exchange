@@ -10,6 +10,7 @@ import { avatarSchema } from "@/lib/avatar";
 import { JOINING_COOKIE, invitePath } from "@/lib/exchange-rules";
 import { pendingEmail, type PendingFor } from "@/lib/pending-email";
 import { createClient } from "@/lib/supabase/server";
+import { checkAccount } from "@/lib/text-check";
 
 export type FormState = {
   /** About the whole form. */
@@ -25,6 +26,8 @@ const OOPS = "Something went wrong on our side. Try again in a moment.";
 const SLOW_DOWN = "Too many tries in a row. Wait a minute, then try again.";
 const BAD_CODE = "That code is wrong or has expired. Check it, or send a new one.";
 const START_OVER = "That took a while, so we lost your place. Start again from the beginning.";
+
+const TOO_MANY_CHECKS = "That's enough tries for one day. Try again tomorrow.";
 
 const isRateLimit = (e: AuthError) => e.status === 429 || Boolean(e.code?.endsWith("rate_limit"));
 
@@ -199,6 +202,11 @@ export async function claimAccount(raw: { name: string; ticker: string; avatar: 
   }
   const supabase = await createClient();
   const { name, ticker, avatar } = parsed.data;
+  const checked = await checkAccount(supabase, { name, ticker });
+  if (checked === "too_many_tries") return { error: TOO_MANY_CHECKS };
+  if (!checked.name || !checked.ticker) {
+    return { fields: { ...(!checked.name && refusals.blocked_name.fields), ...(!checked.ticker && refusals.blocked_ticker.fields) } };
+  }
   const { data, error } = await supabase.rpc("claim_account", { p_name: name, p_ticker: ticker, p_avatar: avatar });
   if (data === "ok" || data === "already_claimed") redirect(await firstPage());
   if (data === "not_verified") redirect("/login");
@@ -211,6 +219,9 @@ export async function changeTicker(raw: string): Promise<FormState> {
   const ticker = tickerSchema.safeParse(raw);
   if (!ticker.success) return refusals.invalid_ticker;
   const supabase = await createClient();
+  const checked = await checkAccount(supabase, { ticker: ticker.data });
+  if (checked === "too_many_tries") return { error: TOO_MANY_CHECKS };
+  if (!checked.ticker) return refusals.blocked_ticker;
   const { data, error } = await supabase.rpc("change_ticker", { p_ticker: ticker.data });
   if (data === "ok") {
     refresh();

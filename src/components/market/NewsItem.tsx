@@ -23,7 +23,7 @@ const dot = (
 
 /** A headline, where it stands, and the buttons to confirm it or call cap. */
 export function NewsItem({ item, about, by }: { item: News; about: Stock; by: Stock }) {
-  const { me, newsOn } = useMarket();
+  const { me, aiOn } = useMarket();
   const moved = Math.abs(item.changePct) >= 0.05;
   return (
     <>
@@ -54,7 +54,7 @@ export function NewsItem({ item, about, by }: { item: News; about: Stock; by: St
           {by.id === me ? "You" : by.name} posted this, <span className="whitespace-nowrap">{ago(item.minutesAgo)}</span>
           {by.id !== me && <Report person={by} news={item.id} before={dot} />}
         </p>
-        {about.id === me && by.id !== me && !item.statement && newsOn && <Reply news={item.id} />}
+        {about.id === me && by.id !== me && !item.statement && aiOn && <Reply news={item.id} />}
       </div>
     </>
   );

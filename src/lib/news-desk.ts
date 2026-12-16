@@ -1,25 +1,10 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { BLOCKED, ask } from "./ai";
 import { answerSchema, readVerdict, type Verdict } from "./news-rules";
-import { hasSecretKey } from "./supabase/admin";
 
-const MODEL = "claude-haiku-5-5";
-
-/** News needs an Anthropic key to read posts, and Supabase's secret key to save the result. Without both, it stays hidden. */
-export const newsIsOn = () => Boolean(process.env.ANTHROPIC_API_KEY) && hasSecretKey();
-
-const BLOCKED = `Blocked topics:
-- health, illness, injury, medication, mental health, pregnancy, drinking or drug problems
-- breakups, divorces, cheating, or anyone's love life going badly
-- bodies, looks, weight, or anything sexual
-- money trouble, debt, salaries, or wealth
-- losing a job, being fired, or failing to get one
-- race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability
-- death, violence, crime, or self-harm
-- private information such as addresses, phone numbers, or passwords
-- insults about who someone is, instead of something they did`;
+/** Someone is waiting on the page, so give up after one quick second try. */
+const PATIENCE = { timeout: 20_000, maxRetries: 1 };
 
 const EDITOR = `You run the news desk for Mutuals, a play-money game where each person in a friend group is a stock. Friends post short, real-life news about each other. You sort each post and write its headline.
 
@@ -46,34 +31,14 @@ const MODERATOR = `You check short replies before they appear in Mutuals, a game
 ${BLOCKED}
 Set allowed to false if the reply touches any of these or attacks another person. Friendly teasing, excuses, and denials are fine.`;
 
-async function ask<T extends z.ZodType>(system: string, about: object, shape: T): Promise<z.infer<T> | "refused" | null> {
-  // Someone is waiting on the page, so give up after one quick second try.
-  const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
-  try {
-    const response = await client.messages.parse({
-      model: MODEL,
-      max_tokens: 2_000,
-      system,
-      messages: [{ role: "user", content: JSON.stringify(about) }],
-      output_config: { effort: "low", format: zodOutputFormat(shape) },
-    });
-    if (response.stop_reason === "refusal") return "refused";
-    return response.parsed_output;
-  } catch (error) {
-    // Never log the post itself.
-    console.error(`[news] ${error instanceof Anthropic.APIError ? `${error.status ?? "no connection"} ${error.name}` : "unreadable answer"}`);
-    return null;
-  }
-}
-
 /** Sorts a post and writes its headline. */
 export async function sizeUp(post: { name: string; ticker: string; bySelf: boolean; body: string }): Promise<Verdict> {
-  const answer = await ask(EDITOR, { about: { name: post.name, ticker: `$${post.ticker}` }, posted_by_themselves: post.bySelf, post: post.body }, answerSchema);
+  const answer = await ask(EDITOR, { about: { name: post.name, ticker: `$${post.ticker}` }, posted_by_themselves: post.bySelf, post: post.body }, answerSchema, PATIENCE);
   return answer === "refused" ? { verdict: "sensitive" } : readVerdict(answer, post.ticker);
 }
 
 /** Whether a reply can be shown. Null if the AI couldn't say. */
 export async function allowsReply(headline: string, reply: string): Promise<boolean | null> {
-  const answer = await ask(MODERATOR, { headline, reply }, z.object({ allowed: z.boolean() }));
+  const answer = await ask(MODERATOR, { headline, reply }, z.object({ allowed: z.boolean() }), PATIENCE);
   return answer === "refused" ? false : (answer?.allowed ?? null);
 }

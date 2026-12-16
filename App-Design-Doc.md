@@ -242,6 +242,9 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 
 - Every piece of user text passes moderation before it shows: display names, tickers, trade captions, news, and statements.
 - Two checks in order: a blocklist of known slurs (including inside tickers and abbreviations), then an AI check for what the blocklist misses.
+- **Trade reasons** are checked after the trade, so trading stays quick. Until a reason passes, only its writer sees it, marked as being checked. One that's turned down, or that the AI can't check, is deleted and never shown; its writer is told.
+- **Names, tickers, and exchange names** are checked while the person waits (about a second). If the AI doesn't answer, they're let through on the blocklist alone, so an outage never stops sign-ups. Real names from any culture are always fine.
+- These short checks have their own daily limits (starting values): 60 for one person and 20,000 for the whole site.
 - The news classifier rejects any reference to race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability.
 
 ### Pile-on detection
@@ -301,7 +304,7 @@ See CLAUDE.md for the full stack and visual tooling.
 | exchanges | One per group chat: id, name, time zone, closing-bell time, created_at |
 | members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until, and where today's tick path is (day, open, part) |
 | holdings  | Member × stock (another member in the same exchange): shares owned |
-| trades    | Member, stock, side, shares, price, optional caption, time |
+| trades    | Member, stock, side, shares, price, optional caption and whether it passed its check, time |
 | price_points | Stock, time, price, fundamentals, hype, market, reason (trade, news, reversal, fine, tick, street chatter) |
 | market_events | Street chatter: stock, time, % move (negative is down), template line, rendered text |
 | notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
@@ -309,7 +312,7 @@ See CLAUDE.md for the full stack and visual tooling.
 | votes     | Member × news item: confirm or cap |
 | blocks    | Stock owner × member blocked from trading it |
 | reports   | Reporter, target (caption, news, ticker), reason, status |
-| ai_days   | How many posts and replies the AI read each day, per person and for the whole site |
+| ai_days   | How many posts and replies, and how many short texts, the AI read each day, per person and for the whole site |
 
 Everything references account and member ids, never the ticker text, so a ticker change is a one-row update. Stored AI headlines keep their original text.
 

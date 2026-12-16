@@ -2,14 +2,18 @@
 import { refresh, revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { FormState } from "@/app/(account)/actions";
+import { aiIsOn } from "@/lib/ai";
 import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, REPORT_REASONS, orderSchema, reportSchema, type Order, type ReportReason } from "@/lib/exchange-rules";
-import { allowsReply, newsIsOn, sizeUp } from "@/lib/news-desk";
+import { allowsReply, sizeUp } from "@/lib/news-desk";
 import { STATEMENT_MAX, newsSchema } from "@/lib/news-rules";
 import { priceRules } from "@/lib/price-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { checkExchangeName, checkReason } from "@/lib/text-check";
 
 const OOPS = "Something went wrong on our side. Try again in a moment.";
 const TOO_MANY = "You're in 20 exchanges already, which is the limit.";
@@ -28,6 +32,9 @@ export async function createExchange(_: FormState, form: FormData): Promise<Form
   const name = exchangeNameSchema.safeParse(form.get("name"));
   if (!name.success) return { fields: { name: name.error.issues[0].message } };
   const supabase = await createClient();
+  const allowed = await checkExchangeName(supabase, name.data);
+  if (allowed === "too_many_tries") return { error: "That's enough tries for one day. Try again tomorrow." };
+  if (!allowed) return { fields: { name: "That name's off the exchange. Try another." } };
   const { data, error } = await supabase.rpc("create_exchange", { p_name: name.data, p_time_zone: String(form.get("timeZone") ?? "") });
   if (data?.status === "ok") return openExchange(data.id, "/exchange");
   if (data?.status === "blocked_name") return { fields: { name: "That name's off the exchange. Try another." } };
@@ -89,8 +96,10 @@ export async function placeTrade(raw: Order & { caption: string; shown: number }
   if (!order.success) return { error: OOPS };
   const supabase = await createClient();
   const { exchange, person, side, shares, caption, shown } = order.data;
-  const { data, error } = await supabase.rpc("trade", { p_exchange: exchange, p_person: person, p_side: side, p_shares: shares, p_caption: caption, p_shown: shown });
+  const { data, error } = await supabase.rpc("trade", { p_exchange: exchange, p_person: person, p_side: side, p_shares: shares, p_caption: aiIsOn() ? caption : "", p_shown: shown });
   if (data?.status === "ok") {
+    // The trade is done. Friends see the reason once the AI has passed it, so nobody waits for that here.
+    if (data.check) after(() => settleReason(supabase, data.check));
     refresh();
     return { chips: data.chips, shares: data.shares };
   }
@@ -100,6 +109,12 @@ export async function placeTrade(raw: Order & { caption: string; shown: number }
   }
   console.error(`[market] trade: ${error?.message ?? data?.status}`);
   return { error: OOPS };
+}
+
+async function settleReason(supabase: SupabaseClient, { trade, caption }: { trade: number; caption: string }) {
+  const verdict = await checkReason(supabase, caption);
+  const { data, error } = await createAdminClient().rpc("finish_caption", { p_trade: trade, p_verdict: verdict });
+  if (data !== "ok") console.error(`[market] reason: ${error?.message ?? data}`);
 }
 
 /** Runs one of the functions that change something about your own stock. */
@@ -165,7 +180,7 @@ const NO_ANSWER = "The news desk didn't answer. Try again in a moment.";
 export async function postNews(raw: z.input<typeof newsSchema>): Promise<FormState> {
   const post = newsSchema.safeParse(raw);
   if (!post.success) return { fields: { body: post.error.issues[0].message } };
-  if (!newsIsOn()) return { error: "News isn't switched on yet." };
+  if (!aiIsOn()) return { error: "News isn't switched on yet." };
   const supabase = await createClient();
   const { exchange, person, body } = post.data;
   // Acts as the person, so the database decides whether they're allowed, and how many they have left, before the AI costs anything.
@@ -207,7 +222,7 @@ export async function voteOnNews(news: number, vote: "confirm" | "cap"): Promise
 export async function replyToNews(news: number, raw: string): Promise<FormState> {
   const text = z.string().trim().min(1).max(STATEMENT_MAX).safeParse(raw);
   if (!text.success) return { error: `Type a reply of up to ${STATEMENT_MAX} characters.` };
-  if (!newsIsOn()) return { error: "News isn't switched on yet." };
+  if (!aiIsOn()) return { error: "News isn't switched on yet." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims.sub) return { error: OOPS };

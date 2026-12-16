@@ -10,7 +10,7 @@ type MemberRow = {
   halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; backers: number; history: [minutesAgo: number, price: number][];
 };
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
-  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null }
+  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null; /** Missing until 20261216000011_text_checks.sql has been run. */ caption_state?: "waiting" | "refused" | "unchecked" | null }
   | { kind: "chatter"; text: string; move: number }
   | {
       kind: "news"; id: number; by: string; headline: string; direction: "up" | "down"; move: number; state: NewsState; open: boolean;
@@ -75,7 +75,10 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
 
 function readFeedItem({ minutes_ago, ...row }: FeedRow): FeedItem {
   const item = { ...row, minutesAgo: minutes_ago };
-  if (item.kind === "trade") return { ...item, caption: item.caption ?? undefined };
+  if (item.kind === "trade") {
+    const { caption, caption_state, ...trade } = item;
+    return { ...trade, caption: caption ?? undefined, captionState: caption_state ?? undefined };
+  }
   if (item.kind === "news") {
     const { move, my_vote, can_vote, statement, ...news } = item;
     return { ...news, changePct: move * 100, myVote: my_vote, canVote: can_vote, statement: statement ?? undefined };

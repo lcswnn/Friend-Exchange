@@ -43,6 +43,9 @@ export const priceRules = {
   /** Most posts and replies the AI reads in a day (UTC): for one person across all their exchanges, and for the whole site. */
   aiChecksADay: 40,
   siteAiChecksADay: 5_000,
+  /** The same for short checks: names, tickers, and the reasons on trades. */
+  textChecksADay: 60,
+  siteTextChecksADay: 20_000,
   newsDayUp: 0.2,
   newsDayDown: 0.1,
   news: {

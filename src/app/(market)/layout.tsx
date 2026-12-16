@@ -11,7 +11,7 @@ import { Logo } from "@/components/sketch/Logo";
 import { getViewer } from "@/lib/account";
 import { EXCHANGE_COOKIE } from "@/lib/exchange-rules";
 import { loadMarket } from "@/lib/load-market";
-import { newsIsOn } from "@/lib/news-desk";
+import { aiIsOn } from "@/lib/ai";
 import { redirectFor } from "@/lib/routes";
 import { supabaseEnv } from "@/lib/supabase/env";
 
@@ -60,7 +60,7 @@ async function Market({ children }: { children: ReactNode }) {
   }
   const last = (await cookies()).get(EXCHANGE_COOKIE)?.value;
   return (
-    <MarketProvider me={me} exchanges={exchanges} opening={exchanges.find((e) => e.id === last)?.id ?? exchanges[0].id} newsOn={newsIsOn()}>
+    <MarketProvider me={me} exchanges={exchanges} opening={exchanges.find((e) => e.id === last)?.id ?? exchanges[0].id} aiOn={aiIsOn()}>
       <MarketHeader />
       <main className="mx-auto max-w-[88rem] px-4 pt-6 pb-20 sm:px-6">{children}</main>
     </MarketProvider>

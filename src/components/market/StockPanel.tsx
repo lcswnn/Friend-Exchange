@@ -11,7 +11,7 @@ import { TradePanel } from "./TradePanel";
 
 /** The stock you're looking at: who, price, why it moved, chart, and the buttons to trade it. */
 export function StockPanel() {
-  const { exchange, viewing, mine, me, view, newsOn } = useMarket();
+  const { exchange, viewing, mine, me, view, aiOn } = useMarket();
   return (
     <section aria-label={`$${viewing.ticker}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -36,7 +36,7 @@ export function StockPanel() {
         <>
           <p className="mb-4 text-xl leading-snug wrap-break-word">{whyMoved(viewing, exchange.feed)}</p>
           <ChartWithRanges stock={viewing} />
-          {newsOn && !viewing.frozen && !viewing.blocksMe && (
+          {aiOn && !viewing.frozen && !viewing.blocksMe && (
             <p className="mt-4 text-lg">
               <Link href="/feed" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
                 {viewing.id === me ? "Got news about yourself?" : `Got news about ${viewing.name}?`}
