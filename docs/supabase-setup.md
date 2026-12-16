@@ -15,6 +15,7 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 1. `supabase/migrations/20261214000001_accounts.sql`
 2. `supabase/migrations/20261214000002_blocked_words.sql`
 3. `supabase/migrations/20261214000003_settings.sql` (changing your avatar and ticker)
+4. `supabase/migrations/20261216000001_price_math.sql` (how prices are worked out)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 

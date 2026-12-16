@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
+import { execSql } from "./sql";
 
 type Local = { API_URL: string; PUBLISHABLE_KEY: string; SECRET_KEY: string };
 
@@ -35,12 +36,6 @@ async function person({ verified = true } = {}) {
   if (login.error) throw login.error;
   if (!verified) execSql(`update auth.users set email_confirmed_at = null where id = '${made.data.user.id}'`);
   return { client, id: made.data.user.id };
-}
-
-function execSql(sql: string) {
-  return execFileSync("docker", ["exec", "supabase_db_Friend-Exchange", "psql", "-U", "postgres", "-tAc", sql], {
-    encoding: "utf8",
-  }).trim();
 }
 
 async function claim(client: SupabaseClient, over: Partial<{ name: string; ticker: string; avatar: unknown }> = {}) {

@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { priceExample, sampleStocks } from "./mock";
+import { priceRules } from "./price-rules";
+
+describe("the landing page's worked example", () => {
+  const { ticker, news, shares, fundamentals, hype, market, price, hypeAfterHalfLife } = priceExample;
+
+  it("follows the price rules", () => {
+    expect(fundamentals).toBeCloseTo(priceRules.ipoPrice * (1 + priceRules.news[news].up), 9);
+    expect(hype).toBeCloseTo(1 + shares * priceRules.hypeStep, 9);
+    expect(hypeAfterHalfLife).toBeCloseTo(1 + (hype - 1) / 2, 9);
+  });
+
+  it("adds up to the price on the stock's card", () => {
+    expect(fundamentals * hype * market).toBeCloseTo(price, 2);
+    expect(price).toBe(sampleStocks.find((s) => s.ticker === ticker)?.price);
+  });
+});

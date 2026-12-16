@@ -1,37 +1,65 @@
 import { Sketch } from "@/components/sketch/Sketch";
+import { priceExample as jake } from "@/lib/mock";
+import { priceRules as rules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { SectionTitle } from "./SectionTitle";
+
+/** 0.05 → "5%" */
+const pct = (n: number) => `${Number((n * 100).toFixed(2))}%`;
+const up = (n: number) => `+${pct(n)}`;
+const down = (n: number) => `−${pct(n)}`;
 
 const factors = [
   {
     name: "Fundamentals",
     tag: "what you actually do",
-    body: "Starts at $10. Moves only on news your friends confirm. Never fades, and never drops below $1.",
+    body: `Starts at $${rules.ipoPrice}. Moves only on news, and never fades. It can't drop below $${rules.fundamentalsFloor}.`,
+    value: `$${jake.fundamentals.toFixed(2)}`,
+    why: `$${rules.ipoPrice}, then ${up(rules.news[jake.news].up)} for ${jake.newsText}`,
   },
   {
     name: "Hype",
     tag: "what your friends think",
-    body: "Every share backed pushes it up; every share sold pulls it down. When nobody's trading it cools off, losing half its extra each 3 days.",
+    body: "Starts at 1. Every share backed pushes it up, and every share sold pulls it down. It can't drop below 1.",
+    value: `× ${jake.hype.toFixed(2)}`,
+    why: `${jake.shares} shares backed, +${rules.hypeStep} each`,
   },
   {
     name: "Market",
     tag: "the world keeps turning",
-    body: "Ticks up and down all day, up to ±1% a day, plus the odd bit of Street chatter. Never more than 10% from what friends and news made it.",
+    body: `Starts at 1 and drifts by itself. It can't go more than ${pct(rules.marketMax - 1)} from what friends and news made the price.`,
+    value: `× ${jake.market.toFixed(3)}`,
+    why: "a slightly slow day",
+  },
+];
+
+const tugs = [
+  {
+    name: "Hype cools off",
+    body: `With nobody trading, hype slides back toward 1. Half the extra is gone every ${rules.hypeHalfLifeDays} days, so $${jake.ticker}'s ${jake.hype.toFixed(2)} would cool to ${jake.hypeAfterHalfLife.toFixed(2)}.`,
+  },
+  {
+    name: "Daily ticks",
+    body: `Every stock wanders up and down all day, at most ${pct(rules.tickMax)} from where it opened. The further the market has drifted from 1, the harder it gets pulled back.`,
+  },
+  {
+    name: "Street chatter",
+    body: `Each day, a stock has a ${pct(rules.chatterChance)} chance that made-up traders move it ${pct(rules.chatterMin)} to ${pct(rules.chatterMax)}, up or down. That fades over the following days.`,
   },
 ];
 
 const tiers = [
-  { tier: "Minor", up: "+2%", down: "−1%" },
-  { tier: "Solid", up: "+5%", down: "−3%" },
-  { tier: "Major", up: "+10%", down: "−6%" },
-  { tier: "Legendary", up: "+20%", down: "−10%" },
+  { tier: "Minor", ...rules.news.minor },
+  { tier: "Solid", ...rules.news.solid },
+  { tier: "Major", ...rules.news.major },
+  { tier: "Legendary", ...rules.news.legendary },
 ];
 
 const guardrails = [
-  "Bad news moves nothing until friends confirm it. Good news moves a little (×0.25) as a rumor right away.",
-  "News can move a stock at most +20% or −10% in a day.",
+  `Bad news moves nothing until friends confirm it. Good news moves a little (×${rules.rumor}) as a rumor right away.`,
+  `News can move a stock at most ${up(rules.newsDayUp)} or ${down(rules.newsDayDown)} in a day.`,
   "A stock that swings more than 40% in a day halts trading for an hour.",
-  "Post news your friends dispute and you get an SEC investigation: −3% on your own stock.",
+  `Post news your friends dispute and you get an SEC investigation: ${down(rules.news.solid.down)} on your own stock.`,
 ];
 
 export function TheMath() {
@@ -50,14 +78,46 @@ export function TheMath() {
             key={f.name}
             seed={`factor-${i}`}
             fill={theme.paper}
-            className="p-5"
+            className="flex flex-col p-5"
           >
             <h3 className="text-3xl">{f.name}</h3>
             <p className="font-mono text-sm text-green-ink">{f.tag}</p>
-            <p className="mt-3 text-lg leading-snug">{f.body}</p>
+            <p className="mt-3 mb-4 text-lg leading-snug">{f.body}</p>
+            <p className="mt-auto font-mono text-2xl font-bold">{f.value}</p>
+            <p className="text-lg leading-snug">{f.why}</p>
           </Sketch>
         ))}
       </ul>
+      <p className="mt-8 text-center text-2xl">
+        So <span className="font-mono font-bold">${jake.ticker}</span> trades at{" "}
+        <span className="font-mono font-bold text-green-ink">
+          ${jake.price.toFixed(2)}
+        </span>
+      </p>
+
+      <div className="mt-14">
+        <h3 className="mb-2 text-center text-3xl">What tugs on it every day</h3>
+        <p className="mx-auto mb-6 max-w-2xl text-center text-lg">
+          Prices keep moving even when nobody trades or posts news.
+        </p>
+        <ul className="grid gap-6 md:grid-cols-3">
+          {tugs.map((t, i) => (
+            <li key={t.name} className="flex gap-3">
+              <Sketch
+                as="span"
+                shape="circle"
+                seed={`tug-${i}`}
+                fill={theme.green}
+                className="mt-2 size-4 shrink-0"
+              />
+              <div>
+                <h4 className="text-2xl">{t.name}</h4>
+                <p className="mt-1 text-lg leading-snug">{t.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div className="mt-14 grid gap-10 md:grid-cols-2">
         <div>
@@ -79,8 +139,8 @@ export function TheMath() {
                 {tiers.map((t) => (
                   <tr key={t.tier} className="border-t border-ink/15">
                     <td className="py-1.5 font-hand text-xl">{t.tier}</td>
-                    <td className="py-1.5 font-bold text-green-ink">{t.up}</td>
-                    <td className="py-1.5 font-bold text-red-ink">{t.down}</td>
+                    <td className="py-1.5 font-bold text-green-ink">{up(t.up)}</td>
+                    <td className="py-1.5 font-bold text-red-ink">{down(t.down)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -43,6 +43,19 @@ export const sampleStocks: SampleStock[] = [
   },
 ];
 
+/** How $JAKE got to the price on its card, for "The math". A test checks it against the price rules. */
+export const priceExample = {
+  ticker: "JAKE",
+  news: "major",
+  newsText: "the half marathon",
+  shares: 6,
+  fundamentals: 11,
+  hype: 1.3,
+  market: 0.993,
+  price: 14.2,
+  hypeAfterHalfLife: 1.15,
+} as const;
+
 export type SampleFeedItem =
   | {
       kind: "news";
