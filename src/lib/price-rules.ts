@@ -1,13 +1,19 @@
 /**
- * Every number behind a stock's price. All are starting values, meant to be tuned. Moves are fractions: 0.05 is 5%.
+ * Every number behind the game and its prices. All are starting values, meant to be tuned. Moves are fractions: 0.05 is 5%.
  * The database does the math (private.price_rules() in supabase/migrations), so change both together. A database test compares them.
  */
 export const priceRules = {
+  startChips: 1_000,
+  /** Most people in one exchange. */
+  maxMembers: 20,
   ipoPrice: 10,
   fundamentalsFloor: 1,
   /** How much one share backed or sold moves hype. */
-  hypeStep: 0.05,
+  hypeStep: 0.01,
   hypeHalfLifeDays: 3,
+  /** A day's move past this pauses trading, for this many hours. */
+  haltSwing: 0.4,
+  haltHours: 1,
   marketMin: 0.9,
   marketMax: 1.1,
   /** The furthest daily ticks can take a stock from where it opened. */

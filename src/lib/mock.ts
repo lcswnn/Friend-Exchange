@@ -48,7 +48,7 @@ export const priceExample = {
   ticker: "JAKE",
   news: "major",
   newsText: "the half marathon",
-  shares: 6,
+  shares: 30,
   fundamentals: 11,
   hype: 1.3,
   market: 0.993,
@@ -103,7 +103,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Can someone list me without asking?",
-    a: "No. Only you can list yourself, by claiming your ticker. You can delist anytime with one tap, and anyone backing you is cashed out at the current price.",
+    a: "No. Only you can list yourself, by claiming your ticker. You can delist anytime with one tap, and anyone backing you gets their shares cashed out.",
   },
   {
     q: "What news is off-limits?",

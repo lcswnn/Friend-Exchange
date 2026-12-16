@@ -26,12 +26,12 @@ export function Profile() {
             </Link>
           </div>
         </Sketch>
-        <Price stock={mine} />
+        {mine.listed && <Price stock={mine} />}
       </div>
       <div className="mb-4">
         <ExchangePicker />
       </div>
-      <ChartWithRanges key={exchange.id} stock={mine} />
+      {mine.listed ? <ChartWithRanges key={exchange.id} stock={mine} /> : <p className="text-xl">You&apos;re off the exchange, so you don&apos;t have a chart right now.</p>}
       <div className="mt-12 grid gap-12 md:grid-cols-[minmax(0,1fr)_18rem]">
         <RecentTrades />
         <section>

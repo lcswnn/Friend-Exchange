@@ -1,11 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { avatarFromSeed } from "./avatar";
-import { DAY, ago, bigMoves, changeIn, chips, dayChange, friendsIn, money, pointsIn, priceOf, searchMarket, signed, trending, unreadIn, type FeedItem } from "./market";
-import { ME, sampleExchanges } from "./sample-market";
+import { DAY, ago, bigMoves, changeIn, chips, friendsIn, leaderboard, money, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
 
-const me = { name: "Lucas", ticker: "GINJA", avatar: avatarFromSeed("GINJA") };
-const exchanges = sampleExchanges(me);
-const [group, league] = exchanges;
+const ME = "me";
+
+/** Someone whose price went from $10 a day ago to this. */
+const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
+  id,
+  name: id[0].toUpperCase() + id.slice(1),
+  ticker: id.toUpperCase().slice(0, 5),
+  avatar: avatarFromSeed(id),
+  history: [{ minutesAgo: DAY, price: 10 }, { minutesAgo: 0, price }],
+  backers: 0,
+  listed: true,
+  haltedMinutes: null,
+  netWorth: 1_000,
+  ...more,
+});
+const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, members, chips: 1_000, holdings: [], feed: [], feedSeen: 0, notices: [] });
+
+const group = exchange("g1", "Group 1", [stock(ME, 12, { name: "Lucas", ticker: "GINJA" }), stock("jake", 14), stock("maya", 10.2), stock("theo", 8), stock("priya", 11)]);
+const league = exchange("g2", "Group 2", [stock(ME, 10, { name: "Lucas", ticker: "GINJA" }), stock("sam", 11), stock("jake", 10)]);
+const exchanges = [group, league];
+
+let n = 0;
+const trade = (who: string, about = "jake", more: Partial<{ side: "back" | "out"; minutesAgo: number }> = {}): FeedItem => ({
+  kind: "trade", key: `t${n++}`, minutesAgo: 5, about, who, side: "back", shares: 1, price: 10, ...more,
+});
 
 describe("price history", () => {
   const history = [{ minutesAgo: 10 * DAY, price: 10 }, { minutesAgo: 2 * DAY, price: 11 }, { minutesAgo: 60, price: 12 }, { minutesAgo: 0, price: 13.2 }];
@@ -39,36 +60,50 @@ describe("bigMoves", () => {
 });
 
 describe("trending", () => {
-  it("ranks by size of today's move, up or down, without you", () => {
-    const list = trending(group, ME);
-    expect(list).toHaveLength(5);
-    expect(list.map((s) => s.id)).not.toContain(ME);
-    const sizes = list.map((s) => Math.abs(dayChange(s)));
-    expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
-    expect(list.slice(0, 3).map((s) => s.id)).toEqual(["jake", "theo", "priya"]);
+  it("ranks by size of today's move, up or down, without you", () => expect(trending(group, ME).map((s) => s.id)).toEqual(["jake", "theo", "priya", "maya"]));
+  it("leaves out people who took themselves off", () => {
+    const members = group.members.map((s) => (s.id === "jake" ? { ...s, listed: false } : s));
+    expect(trending({ ...group, members }, ME).map((s) => s.id)).toEqual(["theo", "priya", "maya"]);
+  });
+});
+
+describe("why a price moved", () => {
+  const [, jake] = group.members;
+  it("counts each person once, in the past day, for this stock only", () => {
+    const feed = [trade("maya"), trade("maya"), trade("theo"), trade("priya", "jake", { minutesAgo: 2 * DAY }), trade("priya", "maya")];
+    expect(whyMoved(jake, feed)).toBe("2 people backed Jake in the past day.");
+  });
+  it("says when people went both ways", () => {
+    expect(whyMoved(jake, [trade("maya"), trade("theo", "jake", { side: "out" })])).toBe("1 person backed Jake and 1 person backed out in the past day.");
+    expect(whyMoved(jake, [trade("theo", "jake", { side: "out" })])).toBe("1 person backed out of Jake in the past day.");
+  });
+  it("explains a price that slips with nobody trading", () => {
+    expect(whyMoved(stock("theo", 9.8), [])).toBe("Cooling off. Nobody has backed Theo in the past day.");
+    expect(whyMoved(stock("theo", 10), [])).toBe("Quiet. Nobody has traded Theo in the past day.");
   });
 });
 
 describe("money", () => {
-  it("adds chips and holdings at current prices", () => {
-    const m = money({ ...group, chips: 900, holdings: [{ id: "jake", shares: 10, paid: 12 }] });
-    expect(m.netWorth).toBeCloseTo(1_042);
-    expect(m.allTime).toBeCloseTo(42);
-    expect(m.backing[0].gain).toBeCloseTo(22);
+  it("adds chips and what your shares would sell for", () => {
+    const m = money({ ...group, chips: 900, holdings: [{ id: "jake", shares: 10, paid: 120, value: 142 }] });
+    expect(m).toMatchObject({ netWorth: 1_042, allTime: 42, invested: 142 });
+    expect(m.backing[0].gain).toBe(22);
   });
-  it("is all chips when you back nobody", () => {
-    expect(money({ ...group, chips: 1_000, holdings: [] })).toMatchObject({ netWorth: 1_000, invested: 0, today: 0, allTime: 0 });
-  });
+  it("is all chips when you back nobody", () => expect(money(group)).toMatchObject({ netWorth: 1_000, invested: 0, allTime: 0 }));
   it("skips a holding in someone who has left", () => {
-    expect(money({ ...group, holdings: [{ id: "gone", shares: 1, paid: 1 }] }).backing).toEqual([]);
+    expect(money({ ...group, holdings: [{ id: "gone", shares: 1, paid: 1, value: 1 }] }).backing).toEqual([]);
+  });
+  it("ranks the richest first", () => {
+    const members = [stock("a", 10, { netWorth: 990 }), stock("b", 10, { netWorth: 1_200 }), stock("c")];
+    expect(leaderboard({ ...group, members }).map((s) => s.id)).toEqual(["b", "c", "a"]);
   });
 });
 
 describe("friends", () => {
   it("lists each person once, with every exchange you share, and never you", () => {
     const friends = friendsIn(exchanges, ME);
-    expect(friends.map((f) => f.person.name)).toEqual(["Bea", "Dev", "Jake", "Lexi", "Maya", "Noor", "Oscar", "Priya", "Sam", "Theo"]);
-    expect(friends.find((f) => f.person.id === "jake")!.exchanges.map((e) => e.id)).toEqual([group.id, league.id]);
+    expect(friends.map((f) => f.person.name)).toEqual(["Jake", "Maya", "Priya", "Sam", "Theo"]);
+    expect(friends[0].exchanges.map((e) => e.id)).toEqual([group.id, league.id]);
   });
 });
 
@@ -93,66 +128,24 @@ describe("search", () => {
 });
 
 describe("unread feed items", () => {
-  const trade = (key: string, who: string): FeedItem => ({ kind: "trade", key, minutesAgo: 1, about: "jake", who, side: "back", shares: 1, price: 10 });
-  const feed = [trade("c", "maya"), trade("b", "dev"), trade("a", "maya")];
-  it("counts what's newer than the last item you saw", () => {
-    expect(unreadIn(feed, "a", ME)).toBe(2);
-    expect(unreadIn(feed, "c", ME)).toBe(0);
+  const feed = [trade("maya", "jake", { minutesAgo: 1 }), trade("theo", "jake", { minutesAgo: 10 }), trade("maya", "jake", { minutesAgo: 60 })];
+  it("counts what arrived since you last looked", () => {
+    expect(unreadIn(feed, 30, ME)).toBe(2);
+    expect(unreadIn(feed, 0.5, ME)).toBe(0);
   });
-  it("counts everything if you've never opened the feed", () => expect(unreadIn(feed, null, ME)).toBe(3));
-  it("counts again when something arrives after you've read it all", () => expect(unreadIn([trade("d", "theo"), ...feed], "c", ME)).toBe(1));
-  it("leaves out your own trades", () => expect(unreadIn([trade("d", ME), ...feed], "c", ME)).toBe(0));
-  it("has nothing to count in an empty feed", () => expect(unreadIn([], null, ME)).toBe(0));
+  it("leaves out what you did yourself", () => {
+    const listed: FeedItem = { kind: "listed", key: "l", minutesAgo: 1, about: ME, back: false };
+    expect(unreadIn([trade(ME), listed, ...feed], 30, ME)).toBe(2);
+    expect(unreadIn([{ ...listed, about: "jake" }], 30, ME)).toBe(1);
+  });
 });
 
 describe("labels", () => {
   it.each([[0, "now"], [12, "12m ago"], [190, "3h ago"], [DAY - 1, "23h ago"], [3 * DAY, "3d ago"]])("%i minutes is %s", (m, text) => expect(ago(m)).toBe(text));
   it("formats chips and gains", () => {
     expect(chips(10046.3)).toBe("10,046");
-    expect(signed(12.34)).toBe("+12.3");
-    expect(signed(-1234)).toBe("−1,234.0");
-  });
-});
-
-describe("sample market", () => {
-  it("uses the real person and leaves no blanks in the text", () => {
-    const mine = group.members.find((s) => s.id === ME)!;
-    expect(mine).toMatchObject(me);
-    const text = JSON.stringify(exchanges);
-    expect(text).toContain("$GINJA ARRIVES ON TIME");
-    expect(text).not.toMatch(/\{\w+\}/);
-  });
-  it("starts with new activity in each exchange", () => {
-    expect(exchanges.map((e) => unreadIn(e.feed, e.feedSeen, ME))).toEqual([4, 1]);
-  });
-  it.each(["JAKE", "PRIYA"])("keeps tickers unique when the real person is $%s", (ticker) => {
-    for (const e of sampleExchanges({ ...me, ticker })) {
-      const tickers = e.members.map((s) => s.ticker);
-      expect(new Set(tickers).size).toBe(tickers.length);
-    }
-  });
-  it.each(exchanges.map((e) => [e.name, e] as const))("%s is consistent", (_, e) => {
-    const ids = new Set(e.members.map((s) => s.id));
-    for (const item of e.feed) {
-      expect(ids).toContain(item.about);
-      if (item.kind === "trade") expect(ids).toContain(item.who);
-    }
-    for (const h of e.holdings) expect(ids).toContain(h.id);
-    const kinds = new Set(e.feed.map((f) => f.kind));
-    expect(kinds).toContain("move");
-    expect(kinds).toContain("listed");
-    expect(e.feed.some((f) => f.kind === "trade" && f.side === "out")).toBe(true);
-    expect(e.feed.map((f) => f.key)).toContain(e.feedSeen);
-    const ages = e.feed.map((f) => f.minutesAgo);
-    expect(ages).toEqual([...ages].sort((a, b) => a - b));
-    for (const s of e.members) {
-      const times = s.history.map((p) => p.minutesAgo);
-      expect(times).toEqual([...times].sort((a, b) => b - a));
-      expect(times.at(-1)).toBe(0);
-      expect(Math.abs(dayChange(s))).toBeLessThan(40); // the circuit breaker would have halted it
-      expect(s.hype).toBeGreaterThanOrEqual(1);
-      expect(priceOf(s)).toBeGreaterThan(1);
-      if (s.note) expect(times).toContain(s.note.minutesAgo);
-    }
+    expect(signed(12.34)).toBe("+12");
+    expect(signed(-1234)).toBe("−1,234");
+    expect(signed(-0.2)).toBe("0");
   });
 });

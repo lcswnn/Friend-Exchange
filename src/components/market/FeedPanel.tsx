@@ -3,6 +3,7 @@ import { Fragment, useState } from "react";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
 import { ago, type FeedItem, type Stock } from "@/lib/market";
+import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
@@ -60,17 +61,23 @@ function Item({ item }: { item: FeedItem }) {
     const who = person(item.who);
     return who ? <TradeItem item={item} who={who} about={about} /> : null;
   }
-  if (item.kind === "move" || item.kind === "listed") {
+  if (item.kind === "move" || item.kind === "listed" || item.kind === "delisted") {
     return (
       <>
         <Face person={about} size={52} />
         <div className="min-w-0 flex-1 self-center">
           <p className="text-xl leading-snug">
             <WithTickers text={`$${about.ticker}`} />{" "}
-            {item.kind === "listed" ? (
-              <>
-                just listed at <span className="font-mono text-lg">$10.00</span>
-              </>
+            {item.kind === "delisted" ? (
+              "left the exchange. Everyone backing them was cashed out."
+            ) : item.kind === "listed" ? (
+              item.back ? (
+                "is back on the exchange"
+              ) : (
+                <>
+                  just listed at <span className="font-mono text-lg">${priceRules.ipoPrice.toFixed(2)}</span>
+                </>
+              )
             ) : (
               <>
                 {item.changePct >= 0 ? "jumped" : "dropped"} <Change pct={item.changePct} className="text-lg" /> in a day, to{" "}

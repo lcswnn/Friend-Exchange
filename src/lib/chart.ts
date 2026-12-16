@@ -25,7 +25,8 @@ export function buildTimeChart(points: PricePoint[], box: Box) {
   const prices = points.map((p) => p.price);
   const low = Math.min(...prices);
   const high = Math.max(...prices);
-  const room = (high - low) * 0.1 || 1;
+  // A quiet stock should look quiet, so a move of a few cents never fills the chart.
+  const room = Math.max((high - low) * 0.1, high * 0.02);
   const x = scaleLinear()
     .domain([points[0].minutesAgo || 1, 0])
     .range([box.left, box.width - box.right]);

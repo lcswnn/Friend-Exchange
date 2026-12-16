@@ -7,6 +7,7 @@ import { z } from "zod";
 import { findViewer } from "@/lib/account";
 import { TICKER_WAIT_DAYS, codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "@/lib/account-rules";
 import { avatarSchema } from "@/lib/avatar";
+import { JOINING_COOKIE, invitePath } from "@/lib/exchange-rules";
 import { pendingEmail, type PendingFor } from "@/lib/pending-email";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,9 +58,15 @@ async function clearPendingEmail(purpose: PendingFor) {
   (await cookies()).delete(pendingEmail[purpose]);
 }
 
+/** Home, or back to the invite they opened before signing in. */
+async function firstPage() {
+  const code = (await cookies()).get(JOINING_COOKIE)?.value;
+  return code ? invitePath(encodeURIComponent(code)) : "/home";
+}
+
 async function goToTheirPage(supabase: SupabaseClient): Promise<never> {
   const { viewer } = await findViewer(supabase);
-  redirect(viewer === "ready" ? "/home" : viewer === "needs-ticker" ? "/welcome" : "/login");
+  redirect(viewer === "ready" ? await firstPage() : viewer === "needs-ticker" ? "/welcome" : "/login");
 }
 
 /**
@@ -193,7 +200,7 @@ export async function claimAccount(raw: { name: string; ticker: string; avatar: 
   const supabase = await createClient();
   const { name, ticker, avatar } = parsed.data;
   const { data, error } = await supabase.rpc("claim_account", { p_name: name, p_ticker: ticker, p_avatar: avatar });
-  if (data === "ok" || data === "already_claimed") redirect("/home");
+  if (data === "ok" || data === "already_claimed") redirect(await firstPage());
   if (data === "not_verified") redirect("/login");
   if (!error && refusals[data]) return refusals[data];
   console.error(`[account] claim: ${error?.message ?? data}`);

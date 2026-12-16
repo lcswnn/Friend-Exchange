@@ -2,9 +2,10 @@
 import { Sketch } from "@/components/sketch/Sketch";
 import { useMarket } from "./MarketProvider";
 
-/** Switches which exchange the page shows. */
+/** Switches which exchange the page shows. Just the name when there's only one. */
 export function ExchangePicker() {
   const { exchanges, exchange, openExchange } = useMarket();
+  if (exchanges.length === 1) return <p className="min-w-0 truncate text-xl">{exchange.name}</p>;
   return (
     <Sketch
       as="label"

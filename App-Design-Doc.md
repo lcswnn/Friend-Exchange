@@ -33,7 +33,7 @@ Backed is a play-money stock market where each person in a friend group is a sto
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
-| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart in the middle, who you're backing on the right. The feed has its own page (`/feed`), opened from a tab beside the logo. The tab shows how many items are new since you last read it. Your money is a chip in the top bar. One exchange at a time, with a switcher |
+| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and your own listing. Your money is a chip in the top bar. One exchange at a time, with a switcher |
 | Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
@@ -51,7 +51,7 @@ A group creates one exchange, shares its link in the group chat, and every membe
 4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
 5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
 6. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason), news headlines, Street chatter, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.
-7. **Score.** Net worth = chips + holdings at current prices. The leaderboard ranks members by net worth.
+7. **Score.** Net worth = chips + what your shares would sell for right now. The leaderboard ranks members by net worth. Shares aren't counted at the current price, because your own buying raises it, so putting everything on yourself would win instantly.
 
 ### Share moments
 
@@ -89,7 +89,7 @@ Price = Fundamentals \times Hype \times Market
 
 - Starts at 1.0 at IPO.
 - Hype is a **stored number** on each stock, not a function of shares outstanding.
-- Each share bought raises hype by a fixed step, and each share sold lowers it by the same step. The cost of an order is integrated across its shares, so each share costs a little more than the last and big orders cost more per share. Starting value: a step of 1/20 per share, the same as the prototype's 10 × (1 + shares / 20).
+- Each share bought raises hype by a fixed step, and each share sold lowers it by the same step. The cost of an order is integrated across its shares, so each share costs a little more than the last and big orders cost more per share. Starting value: a step of 1/100 per share, so 5 shares moves a $10 stock to $10.50. (The prototype's 1/20 paused trading after only 9 shares.)
 - Hype never drops below 1.0, so trading alone can't push a stock under fundamentals × market. Once hype is at 1.0, further sells execute at fundamentals × market.
 - When nobody trades a stock, its hype drifts back toward 1.0. Starting value: the extra hype (hype − 1.0) halves every 3 days.
 - Decay is computed **lazily** from `hype` and `hype_updated_at`, both inside the trade function and in a read view. Pricing needs no cron job.
@@ -217,7 +217,7 @@ Good news moves a little as a rumor right away. Bad news moves nothing until 2 f
 The game should feel like friends hyping and roasting each other, never like a pile-on. These rules are part of v1, not later polish.
 
 - **Self-listing only.** Nobody can put someone else up for trade.
-- **Delist anytime.** One tap removes your stock. Holders are cashed out at the current price.
+- **Delist anytime.** One tap removes your stock. Holders are cashed out at what all the shares would sell for together, split by how many each holds. (Paying the current price for every share would create chips from nothing.) You keep your chips, can still trade, and can list again.
 - **Hide captions.** A ticker owner can hide trade captions on their own stock.
 - **Bad news needs confirmation.** Negative news about someone moves nothing until 2 friends confirm it (1 in tiny groups; see Verification).
 - **Right of reply.** The subject of news can post a short statement under it.
@@ -353,7 +353,7 @@ Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 - [x] Frontend framework: Next.js on Vercel
 - [x] AI model: Claude Haiku 5.5 from a Next.js server action
 - [x] Fundamentals floor: $1, with a "penny stock" badge below $5
-- [ ] Final tier percentages and the hype half-life (starting values set; tune after real play)
+- [ ] Final tier percentages, the hype step, and the hype half-life (starting values set; tune after real play)
 - [x] Circuit-breaker halt: 1 hour (starting value)
 - [x] Confirmations: 2, or 1 when only 1–2 eligible voters exist
 - [x] News voting window: 24 hours (starting value)

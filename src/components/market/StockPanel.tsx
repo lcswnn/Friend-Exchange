@@ -1,14 +1,15 @@
 "use client";
-import { dayChange, pointsIn, priceOf, type Stock } from "@/lib/market";
+import { dayChange, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market";
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
 import { ChartWithRanges } from "./StockChart";
+import { TradePanel } from "./TradePanel";
 
-/** The stock you're looking at: who, price, chart, and key numbers. */
+/** The stock you're looking at: who, price, why it moved, chart, and the buttons to trade it. */
 export function StockPanel() {
-  const { viewing, mine, me, view } = useMarket();
+  const { exchange, viewing, mine, me, view } = useMarket();
   return (
     <section aria-label={`$${viewing.ticker}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -27,10 +28,20 @@ export function StockPanel() {
             <p className="font-mono text-xl font-bold">${viewing.ticker}</p>
           </div>
         </div>
-        <Price stock={viewing} />
+        {viewing.listed && <Price stock={viewing} />}
       </div>
-      <ChartWithRanges stock={viewing} />
-      <KeyNumbers stock={viewing} />
+      {viewing.listed ? (
+        <>
+          <p className="mb-4 text-xl leading-snug wrap-break-word">{whyMoved(viewing, exchange.feed)}</p>
+          <ChartWithRanges stock={viewing} />
+          <TradePanel key={`${exchange.id} ${viewing.id}`} stock={viewing} />
+          <KeyNumbers stock={viewing} />
+        </>
+      ) : (
+        <p className="text-xl leading-snug">
+          {viewing.id === me ? "You're off the exchange, so nobody can trade you. You can list again from the Exchanges tab." : `${viewing.name} isn't on the exchange right now.`}
+        </p>
+      )}
     </section>
   );
 }
@@ -51,15 +62,13 @@ function KeyNumbers({ stock }: { stock: Stock }) {
   const rows = [
     ["Day high", `$${Math.max(...day).toFixed(2)}`],
     ["Day low", `$${Math.min(...day).toFixed(2)}`],
-    ["Fundamentals", `$${stock.fundamentals.toFixed(2)}`],
-    ["Hype", `×${stock.hype.toFixed(2)}`],
     ["Backers", String(stock.backers)],
   ];
   return (
-    <dl className="mt-4 grid grid-cols-2 gap-x-8 sm:grid-cols-5 sm:gap-x-4">
+    <dl className="mt-6 grid grid-cols-3 gap-x-4">
       {rows.map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-2 border-b border-ink/15 py-1.5 sm:block sm:border-0">
-          <dt className="text-base leading-tight sm:text-lg">{label}</dt>
+        <div key={label}>
+          <dt className="text-lg leading-tight">{label}</dt>
           <dd className="font-mono font-bold">{value}</dd>
         </div>
       ))}

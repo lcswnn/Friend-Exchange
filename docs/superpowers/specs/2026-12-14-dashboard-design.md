@@ -1,5 +1,7 @@
 # Dashboard and profile
 
+> Updated 2026-12-16: real exchanges and trading replaced the sample market, the Exchanges tab was added, and fundamentals and hype came off the dashboard. App-Design-Doc.md has the current rules.
+
 2026-12-14. Layout and rules approved by the owner ("go with your picks").
 
 ## What it is

@@ -17,19 +17,22 @@ import { TickerTape } from "./TickerTape";
 const menuItem = "block w-full cursor-pointer rounded px-3 py-2 text-left text-xl hover:bg-green/50 focus-visible:outline-2 focus-visible:outline-ink";
 
 export function MarketHeader() {
-  const { exchange, mine } = useMarket();
+  const { exchange, mine, unread } = useMarket();
   return (
     <header className="relative z-40">
-      <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-6 sm:px-6 md:flex-nowrap">
-        {/* Past 88rem the row stops growing and leaves space beside it. The logo moves left by two thirds of that space and
-            the tab by one third, so the gaps before, between, and after them grow evenly. */}
-        <nav aria-label="Main" className="flex shrink-0 items-baseline gap-2 sm:gap-6">
-          <Link href="/home" className="-translate-x-[calc(max(0px,100vw-88rem)/3)] text-2xl leading-none min-[22rem]:text-3xl">
+      <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-6 sm:px-6 lg:flex-nowrap">
+        {/* Past 88rem the row stops growing and leaves space beside it. The logo and tabs each move left by a share of that
+            space, so the gaps before, between, and after them grow evenly. On phones the tabs get their own row. */}
+        <nav aria-label="Main" className="contents shrink-0 items-baseline gap-6 sm:flex">
+          <Link href="/home" className="-translate-x-[calc(max(0px,100vw-88rem)*3/8)] text-3xl leading-none">
             <span className="text-green-ink">Backed</span>
           </Link>
-          <FeedTab />
+          <div className="order-last -mt-2 -mb-2 -ml-3 flex w-full items-baseline gap-3 sm:order-none sm:m-0 sm:w-auto">
+            <Tab href="/feed" label="Feed" unread={unread} className="-translate-x-[calc(max(0px,100vw-88rem)/4)]" />
+            <Tab href="/exchange" label="Exchanges" className="-translate-x-[calc(max(0px,100vw-88rem)/8)]" />
+          </div>
         </nav>
-        <div className="relative order-last flex w-full min-w-0 items-center gap-3 md:order-none md:flex-1">
+        <div className="relative order-last flex w-full min-w-0 items-center gap-3 lg:order-none lg:flex-1">
           <SearchBox />
           <MoneyChip />
         </div>
@@ -73,7 +76,7 @@ export function MarketHeader() {
         <TickerTape
           key={exchange.id}
           label={`Prices in ${exchange.name}`}
-          items={exchange.members.map((s) => ({ ticker: s.ticker, price: priceOf(s), changePct: dayChange(s) }))}
+          items={exchange.members.filter((s) => s.listed).map((s) => ({ ticker: s.ticker, price: priceOf(s), changePct: dayChange(s) }))}
         />
       </Sketch>
     </header>
@@ -90,24 +93,23 @@ function Badge({ count, seed, className }: { count: number; seed: string; classN
   );
 }
 
-/** Opens the feed. Stays highlighted while you're reading it, and counts what's new while you're not. */
-function FeedTab() {
-  const { unread } = useMarket();
-  const here = usePathname() === "/feed";
+/** Opens a page. Stays highlighted while you're on it, and can count what's new there while you're not. */
+function Tab({ href, label, unread = 0, className }: { href: string; label: string; unread?: number; className: string }) {
+  const here = usePathname() === href;
   return (
     <Link
-      href="/feed"
+      href={href}
       aria-current={here ? "page" : undefined}
-      className="group relative isolate flex min-h-11 -translate-x-[calc(max(0px,100vw-88rem)/6)] items-center rounded px-3 text-xl leading-none focus-visible:outline-2 focus-visible:outline-ink sm:text-2xl"
+      className={`group relative isolate flex min-h-11 items-center rounded px-3 text-2xl leading-none focus-visible:outline-2 focus-visible:outline-ink ${className}`}
     >
       {here ? (
-        <Sketch as="span" aria-hidden shape="highlight" seed="feed-tab" fill={theme.green} roughness={2} className="absolute inset-x-1 inset-y-1 -z-10" />
+        <Sketch as="span" aria-hidden shape="highlight" seed={`tab-${label}`} fill={theme.green} roughness={2} className="absolute inset-x-1 inset-y-1 -z-10" />
       ) : (
-        <HoverHighlight seed="feed-tab-hover" />
+        <HoverHighlight seed={`tab-hover-${label}`} />
       )}
       <span className="relative">
-        Feed
-        <Badge count={unread} seed="feed-unread" className="-top-2 left-full ml-0.5" />
+        {label}
+        <Badge count={unread} seed={`tab-unread-${label}`} className="-top-2 left-full ml-0.5" />
       </span>
       {unread > 0 && <span className="sr-only">, {unread} new</span>}
     </Link>
@@ -135,7 +137,7 @@ function Notices() {
     >
       {() =>
         notices.length === 0 ? (
-          <p className="px-2 py-1 text-lg">Nothing yet. News about you lands here.</p>
+          <p className="px-2 py-1 text-lg">Nothing yet. News about you will land here.</p>
         ) : (
           <ul className="w-80 max-w-full divide-y divide-ink/15">
             {notices.map((n) => (

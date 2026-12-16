@@ -58,7 +58,7 @@ const tiers = [
 const guardrails = [
   `Bad news moves nothing until friends confirm it. Good news moves a little (×${rules.rumor}) as a rumor right away.`,
   `News can move a stock at most ${up(rules.newsDayUp)} or ${down(rules.newsDayDown)} in a day.`,
-  "A stock that swings more than 40% in a day halts trading for an hour.",
+  `A stock that swings more than ${pct(rules.haltSwing)} in a day halts trading for ${rules.haltHours === 1 ? "an hour" : `${rules.haltHours} hours`}.`,
   `Post news your friends dispute and you get an SEC investigation: ${down(rules.news.solid.down)} on your own stock.`,
 ];
 

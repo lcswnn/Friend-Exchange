@@ -1,4 +1,5 @@
 import type { AvatarOptions } from "./avatar";
+import { priceRules } from "./price-rules";
 
 /** One row of price history. Age instead of a date, so the server and browser always draw the same thing. */
 export type PricePoint = { minutesAgo: number; price: number };
@@ -14,13 +15,17 @@ export type Stock = {
   history: PricePoint[];
   /** What moved the price, written on the chart at that moment. */
   note?: { minutesAgo: number; text: string };
-  fundamentals: number;
-  hype: number;
   /** How many members hold shares. */
   backers: number;
+  /** False once they take themselves off the exchange. They can still trade everyone else. */
+  listed: boolean;
+  /** Minutes until trading starts again after a big swing. Null when it's open. */
+  haltedMinutes: number | null;
+  /** Chips plus what their shares would sell for. */
+  netWorth: number;
 };
 
-export type Holding = { id: string; shares: number; /** Average price per share. */ paid: number };
+export type Holding = { id: string; shares: number; /** Chips spent on them. */ paid: number; /** Chips they'd sell for now. */ value: number };
 
 export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "news"; headline: string; status: string; changePct: number }
@@ -28,7 +33,9 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "chatter"; text: string; changePct: number }
   /** A price that has moved a lot in a day. */
   | { kind: "move"; changePct: number; price: number }
-  | { kind: "listed" }
+  /** back: they had been listed before. */
+  | { kind: "listed"; back: boolean }
+  | { kind: "delisted" }
 );
 
 export type Notice = { key: string; minutesAgo: number; text: string };
@@ -37,18 +44,19 @@ export type Notice = { key: string; minutesAgo: number; text: string };
 export type Exchange = {
   id: string;
   name: string;
+  /** The secret part of the invite link. */
+  code: string;
   members: Stock[];
   chips: number;
   holdings: Holding[];
   /** Newest first. */
   feed: FeedItem[];
-  /** Key of the newest item the last time you read the feed. Null if you never have. */
-  feedSeen: string | null;
+  /** Minutes since you last read the feed. */
+  feedSeen: number;
   notices: Notice[];
 };
 
 export const DAY = 24 * 60;
-export const START_CHIPS = 1_000;
 
 export const RANGES = { "1D": DAY, "1W": 7 * DAY, All: Infinity } as const;
 export type Range = keyof typeof RANGES;
@@ -93,32 +101,45 @@ export function bigMoves(history: PricePoint[]): { minutesAgo: number; changePct
   });
 }
 
-/** How many feed items are newer than the last one you saw. Your own trades aren't news to you. */
-export function unreadIn(feed: FeedItem[], seen: string | null, me: string): number {
-  const last = feed.findIndex((item) => item.key === seen);
-  const newer = last === -1 ? feed : feed.slice(0, last);
-  return newer.filter((item) => item.kind !== "trade" || item.who !== me).length;
+/** How many feed items arrived since you last read it. What you did yourself isn't news to you. */
+export function unreadIn(feed: FeedItem[], seen: number, me: string): number {
+  const mine = (item: FeedItem) => (item.kind === "trade" ? item.who === me : (item.kind === "listed" || item.kind === "delisted") && item.about === me);
+  return feed.filter((item) => item.minutesAgo < seen && !mine(item)).length;
+}
+
+/** Why a price moved in the past day, in plain words. */
+export function whyMoved(stock: Stock, feed: FeedItem[]): string {
+  const people = { back: new Set<string>(), out: new Set<string>() };
+  for (const item of feed) if (item.kind === "trade" && item.about === stock.id && item.minutesAgo <= DAY) people[item.side].add(item.who);
+  const count = (n: number) => (n === 1 ? "1 person" : `${n} people`);
+  const [back, out] = [people.back.size, people.out.size];
+  if (back && out) return `${count(back)} backed ${stock.name} and ${count(out)} backed out in the past day.`;
+  if (back) return `${count(back)} backed ${stock.name} in the past day.`;
+  if (out) return `${count(out)} backed out of ${stock.name} in the past day.`;
+  if (dayChange(stock) < -0.05) return `Cooling off. Nobody has backed ${stock.name} in the past day.`;
+  return `Quiet. Nobody has traded ${stock.name} in the past day.`;
 }
 
 /** Everyone but you, biggest move today first, in either direction. */
 export function trending(exchange: Exchange, me: string, count = 5): Stock[] {
   return exchange.members
-    .filter((s) => s.id !== me)
+    .filter((s) => s.id !== me && s.listed)
     .sort((a, b) => Math.abs(dayChange(b)) - Math.abs(dayChange(a)))
     .slice(0, count);
 }
 
-/** Net worth = chips + holdings at current prices. */
+/** Everyone in the exchange, richest first. */
+export const leaderboard = (exchange: Exchange): Stock[] => [...exchange.members].sort((a, b) => b.netWorth - a.netWorth);
+
+/** Net worth = chips + what your shares would sell for. */
 export function money(exchange: Exchange) {
   const backing = exchange.holdings.flatMap((h) => {
     const stock = exchange.members.find((s) => s.id === h.id);
-    if (!stock) return [];
-    const price = priceOf(stock);
-    return [{ ...h, stock, value: price * h.shares, gain: (price - h.paid) * h.shares, today: (price - pointsIn(stock.history, "1D")[0].price) * h.shares }];
+    return stock ? [{ ...h, stock, gain: h.value - h.paid }] : [];
   });
-  const sum = (key: "value" | "gain" | "today") => backing.reduce((total, b) => total + b[key], 0);
-  const netWorth = exchange.chips + sum("value");
-  return { backing, invested: sum("value"), today: sum("today"), netWorth, allTime: netWorth - START_CHIPS };
+  const invested = backing.reduce((total, b) => total + b.value, 0);
+  const netWorth = exchange.chips + invested;
+  return { backing, invested, netWorth, allTime: netWorth - priceRules.startChips };
 }
 
 export type Friend = { person: Stock; exchanges: Exchange[] };
@@ -161,5 +182,8 @@ export function ago(minutes: number): string {
 /** 10046.3 → "10,046" */
 export const chips = (n: number) => Math.round(n).toLocaleString("en-US");
 
-/** 12.34 → "+12.3", -4 → "−4.0" */
-export const signed = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+/** 12.34 → "+12", -4 → "−4". Less than half a chip either way is "0". */
+export const signed = (n: number) => {
+  const whole = Math.round(n);
+  return whole === 0 ? "0" : `${whole < 0 ? "−" : "+"}${chips(Math.abs(whole))}`;
+};

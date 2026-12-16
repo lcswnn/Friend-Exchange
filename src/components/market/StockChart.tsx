@@ -82,7 +82,7 @@ function StockChart({ stock, range }: { stock: Stock; range: Range }) {
   }
 
   const start = history[0].minutesAgo;
-  const times = marks[range].length && start >= marks[range][0][0] ? marks[range] : ([[start, ago(start)], [0, "now"]] as [number, string][]);
+  const times: [number, string][] = marks[range].length && start >= marks[range][0][0] ? marks[range] : start < 1 ? [[start, "just listed"], [0, "now"]] : [[start, ago(start)], [0, "now"]];
   const at = hover === null || !drawn ? null : { point: history[hover], x: drawn.points[hover][0], y: drawn.points[hover][1] };
 
   return (

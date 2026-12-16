@@ -1,58 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it } from "vitest";
+import { avatar, claim, freshTicker, person, visitor } from "./people";
 import { execSql } from "./sql";
-
-type Local = { API_URL: string; PUBLISHABLE_KEY: string; SECRET_KEY: string };
-
-const avatar = {
-  head: "afro",
-  face: "smile",
-  facialHair: "none",
-  accessories: "none",
-  skinColor: "ae5d29",
-  clothingColor: "78e185",
-  headContrastColor: "2c1b18",
-};
-
-let local: Local;
-let admin: SupabaseClient;
-let n = 0;
-
-const options = { auth: { persistSession: false, autoRefreshToken: false } };
-
-/** A ticker no other test run has used. */
-function freshTicker() {
-  return Array.from({ length: 5 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");
-}
-
-async function person({ verified = true } = {}) {
-  const email = `db-${Date.now()}-${n++}@example.com`;
-  const password = "long-enough";
-  const made = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (made.error) throw made.error;
-  const client = createClient(local.API_URL, local.PUBLISHABLE_KEY, options);
-  const login = await client.auth.signInWithPassword({ email, password });
-  if (login.error) throw login.error;
-  if (!verified) execSql(`update auth.users set email_confirmed_at = null where id = '${made.data.user.id}'`);
-  return { client, id: made.data.user.id };
-}
-
-async function claim(client: SupabaseClient, over: Partial<{ name: string; ticker: string; avatar: unknown }> = {}) {
-  const { data, error } = await client.rpc("claim_account", {
-    p_name: over.name ?? "Jake",
-    p_ticker: over.ticker ?? freshTicker(),
-    p_avatar: over.avatar === undefined ? avatar : over.avatar,
-  });
-  if (error) throw error;
-  return data as string;
-}
-
-beforeAll(() => {
-  const out = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  local = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
-  admin = createClient(local.API_URL, local.SECRET_KEY, options);
-});
 
 describe("claim_account", () => {
   it("creates the account, trimming the name and capitalizing the ticker", async () => {
@@ -231,7 +180,7 @@ describe("update_avatar", () => {
 
 describe("who can touch what", () => {
   it("gives signed-out visitors nothing", async () => {
-    const anon = createClient(local.API_URL, local.PUBLISHABLE_KEY, options);
+    const anon = visitor();
     expect((await anon.from("accounts").select()).error).not.toBeNull();
     expect((await anon.rpc("ticker_status", { p_ticker: "JAKE" })).error).not.toBeNull();
     expect((await anon.rpc("claim_account", { p_name: "a", p_ticker: "JAKE", p_avatar: avatar })).error).not.toBeNull();

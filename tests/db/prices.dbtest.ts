@@ -51,8 +51,8 @@ describe("orders", () => {
 
   it("charges along the curve as buying pushes hype up", () => {
     const q = buy(1, 10);
-    expect(q.hype_after).toBeCloseTo(1.5, 9);
-    expect(q.chips).toBeCloseTo(125, 9);
+    expect(q.hype_after).toBeCloseTo(1.1, 9);
+    expect(q.chips).toBeCloseTo(105, 9);
   });
 
   it("costs the same in one order or split in two", () => {
@@ -69,14 +69,14 @@ describe("orders", () => {
   });
 
   it("stops hype at 1 and sells the rest at fundamentals × market", () => {
-    // 2 shares take hype from 1.1 to 1 (21 chips), then 3 more go at 10 each.
-    const q = sell(1.1, 5);
+    // 2 shares take hype from 1.02 to 1 (20.2 chips), then 3 more go at 10 each.
+    const q = sell(1.02, 5);
     expect(q.hype_after).toBe(1);
-    expect(q.chips).toBeCloseTo(51, 9);
+    expect(q.chips).toBeCloseTo(50.2, 9);
   });
 
   it("scales with fundamentals and market", () => {
-    expect(row("select * from private.buy_quote(20, 1, 1.1, 10)").chips).toBeCloseTo(125 * 2 * 1.1, 9);
+    expect(row("select * from private.buy_quote(20, 1, 1.1, 10)").chips).toBeCloseTo(105 * 2 * 1.1, 9);
   });
 
   it.each([0, -3])("refuses an order of %i shares", (shares) => {
