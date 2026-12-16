@@ -32,6 +32,14 @@ export const priceRules = {
   chatterToHour: 22,
   /** The share of a news move that good news gets before it's confirmed. */
   rumor: 0.25,
+  /** How long friends have to confirm news or call cap. */
+  newsHours: 24,
+  /** How many confirms it takes. Just 1 when only 1 or 2 people could vote. */
+  newsConfirms: 2,
+  /** How much news one person can post in a day: about themselves, about friends, and counting what the AI turned down. */
+  pressADay: 2,
+  tipsADay: 5,
+  newsTriesADay: 20,
   newsDayUp: 0.2,
   newsDayDown: 0.1,
   news: {

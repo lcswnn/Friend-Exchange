@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { dayChange, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market";
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
@@ -10,7 +11,7 @@ import { TradePanel } from "./TradePanel";
 
 /** The stock you're looking at: who, price, why it moved, chart, and the buttons to trade it. */
 export function StockPanel() {
-  const { exchange, viewing, mine, me, view } = useMarket();
+  const { exchange, viewing, mine, me, view, newsOn } = useMarket();
   return (
     <section aria-label={`$${viewing.ticker}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -35,6 +36,13 @@ export function StockPanel() {
         <>
           <p className="mb-4 text-xl leading-snug wrap-break-word">{whyMoved(viewing, exchange.feed)}</p>
           <ChartWithRanges stock={viewing} />
+          {newsOn && !viewing.frozen && !viewing.blocksMe && (
+            <p className="mt-4 text-lg">
+              <Link href="/feed" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
+                {viewing.id === me ? "Got news about yourself?" : `Got news about ${viewing.name}?`}
+              </Link>
+            </p>
+          )}
           <TradePanel key={`${exchange.id} ${viewing.id}`} stock={viewing} />
           <KeyNumbers stock={viewing} />
           {viewing.id !== me && (

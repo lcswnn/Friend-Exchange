@@ -1,6 +1,7 @@
 import "server-only";
 import { avatarFromSeed, avatarSchema } from "./avatar";
-import { bigMoves, lastChatter, type Exchange, type FeedItem, type Stock } from "./market";
+import { bigMoves, lastEvent, type Exchange, type FeedItem, type Stock } from "./market";
+import type { NewsState } from "./news-rules";
 import { createClient } from "./supabase/server";
 
 type MemberRow = {
@@ -10,11 +11,15 @@ type MemberRow = {
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null }
   | { kind: "chatter"; text: string; move: number }
+  | {
+      kind: "news"; id: number; by: string; headline: string; direction: "up" | "down"; move: number; state: NewsState; open: boolean;
+      confirms: number; caps: number; needed: number; my_vote: "confirm" | "cap" | null; can_vote: boolean; statement: string | null;
+    }
   | { kind: "listed"; back: boolean }
   | { kind: "delisted" }
 );
 /** Chatter notices from before there were other kinds don't say what they are. */
-type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" });
+type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "news" | "sec"; text: string });
 type ExchangeRow = {
   id: string; name: string; code: string; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
@@ -37,13 +42,11 @@ function readExchange(row: ExchangeRow): Exchange {
   const feed = [...moves, ...row.feed.map(readFeedItem)].sort((a, b) => a.minutesAgo - b.minutesAgo);
   return {
     id: row.id, name: row.name, code: row.code, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
-    members: members.map((s) => {
-      const chatter = lastChatter(s.id, feed);
-      return chatter ? { ...s, note: { minutesAgo: chatter.minutesAgo, text: "Street chatter" } } : s;
-    }),
+    members: members.map((s) => ({ ...s, note: lastEvent(s.id, feed) })),
     notices: row.notices.map((n) => {
       const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
-      return n.kind ? { ...notice, kind: n.kind } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
+      if (n.kind === "pile_on") return { ...notice, kind: n.kind };
+      return n.kind ? { ...notice, kind: n.kind, text: n.text } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
     }),
     blocked: row.blocked,
   };
@@ -72,6 +75,10 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
 function readFeedItem({ minutes_ago, ...row }: FeedRow): FeedItem {
   const item = { ...row, minutesAgo: minutes_ago };
   if (item.kind === "trade") return { ...item, caption: item.caption ?? undefined };
+  if (item.kind === "news") {
+    const { move, my_vote, can_vote, statement, ...news } = item;
+    return { ...news, changePct: move * 100, myVote: my_vote, canVote: can_vote, statement: statement ?? undefined };
+  }
   if (item.kind === "chatter") return { ...item, changePct: item.move * 100 };
   return item;
 }

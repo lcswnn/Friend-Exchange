@@ -24,7 +24,8 @@ function readLocal(): Local {
 }
 
 const local = readLocal();
-const admin = createClient(local.API_URL, local.SECRET_KEY, options);
+/** Acts as our own server: the only one allowed to save what the AI decided. */
+export const admin = createClient(local.API_URL, local.SECRET_KEY, options);
 
 /** A client nobody is signed in to. */
 export const visitor = () => createClient(local.API_URL, local.PUBLISHABLE_KEY, options);

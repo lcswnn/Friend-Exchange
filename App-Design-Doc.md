@@ -37,7 +37,7 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
-| AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by a tool schema and re-checked with Zod |
+| AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by structured outputs and re-checked with Zod |
 | Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
 | Street chatter        | Occasional bigger random moves (up to ±5%) from made-up market traders. Each has a funny template reason, notifies the ticker owner, shows in the feed, and can be shared as a card |
 
@@ -138,7 +138,11 @@ The market factor makes every chart move all day, even in an exchange nobody has
 Members post news in plain text. A small, cheap AI model turns it into structured data, and game rules turn that data into a price move.
 
 - **Press release:** a post about yourself. Limit about 2 per day per person.
-- **Tip:** a post about a friend.
+- **Tip:** a post about a friend. Limit 5 per day per person (starting value).
+- The poster picks who it's about, so the AI never has to guess.
+- Refused posts don't use up those limits, but nobody can send the AI more than 20 posts a day (starting value).
+- No news about someone who's frozen or delisted, or who has blocked the poster.
+- The subject gets a notification, so they can reply.
 
 ### What the AI returns
 
@@ -191,7 +195,7 @@ Good news moves a little as a rumor right away. Bad news moves nothing until 2 f
 
 **Who can vote and how many confirms:** the poster and the subject can't vote on a news item. News needs 2 confirms, or 1 when only 1–2 eligible voters exist (tiny groups). Bad news always needs at least 1 confirm.
 
-**Voting window:** 24 hours (starting value). When it closes, confirmed news keeps its ×1 move, unconfirmed good news keeps its rumor (×0.25) move, and unconfirmed bad news expires with no effect. A pg_cron job settles expired items.
+**Voting window:** 24 hours (starting value). When it closes, confirmed news keeps its ×1 move, unconfirmed good news keeps its rumor (×0.25) move, and unconfirmed bad news expires with no effect. No price changes when the window closes, so there's no job for it: the app works out the state from `expires_at`.
 
 | Tier          | How news gets there          | Multiplier on the move |
 | ------------- | ---------------------------- | ---------------------- |
@@ -277,7 +281,7 @@ v1 ships in about 2 weeks of evenings: trading in week 1, news and verification 
 
 See CLAUDE.md for the full stack and visual tooling.
 
-- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, news expiry, and thinning old price points.
+- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, and thinning old price points.
 - **Frontend:** Next.js (React + TypeScript) on Vercel, mobile-first.
 - **Link preview images:** generated on the server so the preview always shows the current top mover.
 - **AI:** Claude Haiku 5.5 (`claude-haiku-5-5`) called from a Next.js server action, never from the browser.

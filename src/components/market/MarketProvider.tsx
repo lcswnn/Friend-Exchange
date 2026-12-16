@@ -20,6 +20,8 @@ type Market = {
   viewing: Stock;
   /** Feed items in this exchange you haven't seen yet. */
   unread: number;
+  /** Posting news is set up on this server. */
+  newsOn: boolean;
   openExchange: (id: string) => void;
   /** Shows a person on the dashboard, switching exchange if they're not in this one. */
   view: (personId: string, exchangeId?: string) => void;
@@ -33,10 +35,10 @@ export function useMarket(): Market {
   return market;
 }
 
-type Props = { me: string; exchanges: Exchange[]; /** The exchange to show first. */ opening: string; children: ReactNode };
+type Props = { me: string; exchanges: Exchange[]; /** The exchange to show first. */ opening: string; newsOn: boolean; children: ReactNode };
 
 /** Holds what you're looking at, shared by every page in the signed-in part of the site. */
-export function MarketProvider({ me, exchanges, opening, children }: Props) {
+export function MarketProvider({ me, exchanges, opening, newsOn, children }: Props) {
   const router = useRouter();
   const path = usePathname();
   const [exchangeId, setExchangeId] = useState(opening);
@@ -75,6 +77,7 @@ export function MarketProvider({ me, exchanges, opening, children }: Props) {
     mine,
     viewing: find(personId) ?? mine,
     unread: read === exchange.feed ? 0 : unreadIn(exchange.feed, exchange.feedSeen, me),
+    newsOn,
     openExchange(id) {
       open(id);
       setPersonId(me);

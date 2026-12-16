@@ -4,8 +4,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/app/(account)/actions";
-import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, orderSchema, reportSchema, type Order } from "@/lib/exchange-rules";
+import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, REPORT_REASONS, orderSchema, reportSchema, type Order, type ReportReason } from "@/lib/exchange-rules";
+import { allowsReply, newsIsOn, sizeUp } from "@/lib/news-desk";
+import { STATEMENT_MAX, newsSchema } from "@/lib/news-rules";
 import { priceRules } from "@/lib/price-rules";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const OOPS = "Something went wrong on our side. Try again in a moment.";
@@ -140,6 +143,99 @@ export async function report(raw: z.input<typeof reportSchema>): Promise<FormSta
   const { data, error } = await supabase.rpc("report", { p_exchange: exchange, p_person: person, p_trade: trade, p_reason: reason });
   if (data === "ok") return {};
   console.error(`[market] report: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+const newsRefusals: Record<string, string> = {
+  not_listed: "They're not on the exchange right now.",
+  blocked: "You can't post news about them.",
+  frozen: "Their stock is frozen, so it can't have news right now.",
+  invalid_body: "That won't work. Try writing it another way.",
+  blocked_body: "This one's off the exchange.",
+  press_limit: `That's your ${priceRules.pressADay} posts about yourself for today. A friend can still post about you.`,
+  tip_limit: `That's your ${priceRules.tipsADay} posts about friends for today.`,
+  too_many_tries: "That's enough news for one day. Try again tomorrow.",
+  sensitive: "This one's off the exchange.",
+  not_news: "That doesn't sound like news. Say something they did.",
+};
+const NO_ANSWER = "The news desk didn't answer. Try again in a moment.";
+
+/** Posts news about someone. The AI sorts it and writes the headline, and the database moves the price. */
+export async function postNews(raw: z.input<typeof newsSchema>): Promise<FormState> {
+  const post = newsSchema.safeParse(raw);
+  if (!post.success) return { fields: { body: post.error.issues[0].message } };
+  if (!newsIsOn()) return { error: "News isn't switched on yet." };
+  const supabase = await createClient();
+  const { exchange, person, body } = post.data;
+  // Acts as the person, so the database decides whether they're allowed, and how many they have left, before the AI costs anything.
+  const { data: begun, error } = await supabase.rpc("begin_news", { p_exchange: exchange, p_person: person, p_body: body });
+  if (begun && newsRefusals[begun.status]) return { error: newsRefusals[begun.status] };
+  if (begun?.status !== "ok") {
+    console.error(`[news] begin: ${error?.message ?? begun?.status}`);
+    return { error: OOPS };
+  }
+  const { data: auth } = await supabase.auth.getClaims();
+  const answer = await sizeUp({ name: begun.name, ticker: begun.ticker, bySelf: auth?.claims.sub === person, body: begun.body });
+  const ok = answer.verdict === "ok" ? answer : null;
+  const { data: done, error: failed } = await createAdminClient().rpc("finish_news", {
+    p_news: begun.id, p_verdict: answer.verdict, p_category: ok?.category ?? null, p_tier: ok?.tier ?? null, p_direction: ok?.direction ?? null, p_headline: ok?.headline ?? null,
+  });
+  if (done === "ok") {
+    refresh();
+    return { notice: `It's out: ${ok!.headline}` };
+  }
+  if (done === "failed") return { error: NO_ANSWER };
+  if (newsRefusals[done]) return { error: newsRefusals[done] };
+  console.error(`[news] finish: ${failed?.message ?? done}`);
+  return { error: OOPS };
+}
+
+/** Confirms news, or calls cap on it. */
+export async function voteOnNews(news: number, vote: "confirm" | "cap"): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("vote_news", { p_news: news, p_vote: vote });
+  if (data === "ok" || data === "confirmed" || data === "reversed" || data === "closed") {
+    refresh();
+    return data === "closed" ? { error: "Voting just closed on that." } : {};
+  }
+  console.error(`[news] vote: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+/** The subject's one reply to news about them. */
+export async function replyToNews(news: number, raw: string): Promise<FormState> {
+  const text = z.string().trim().min(1).max(STATEMENT_MAX).safeParse(raw);
+  if (!text.success) return { error: `Type a reply of up to ${STATEMENT_MAX} characters.` };
+  if (!newsIsOn()) return { error: "News isn't switched on yet." };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims.sub) return { error: OOPS };
+  // Also checks that the news is about them, before the AI costs anything.
+  const { data: headline, error } = await supabase.rpc("news_to_answer", { p_news: news });
+  if (!headline) {
+    if (error) console.error(`[news] reply: ${error.message}`);
+    return { error: "You can't reply to that." };
+  }
+  const allowed = await allowsReply(headline, text.data);
+  if (allowed === null) return { error: NO_ANSWER };
+  if (!allowed) return { error: "This one's off the exchange." };
+  const { data: done, error: failed } = await createAdminClient().rpc("save_statement", { p_account: auth.claims.sub, p_news: news, p_text: text.data });
+  if (done === "ok") {
+    refresh();
+    return {};
+  }
+  if (done === "blocked") return { error: "This one's off the exchange." };
+  console.error(`[news] save reply: ${failed?.message ?? done}`);
+  return { error: OOPS };
+}
+
+/** Tells the app's owner about a piece of news. */
+export async function reportNews(news: number, reason: ReportReason): Promise<FormState> {
+  if (!(reason in REPORT_REASONS)) return { error: OOPS };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("report_news", { p_news: news, p_reason: reason });
+  if (data === "ok") return {};
+  console.error(`[news] report: ${error?.message ?? data}`);
   return { error: OOPS };
 }
 

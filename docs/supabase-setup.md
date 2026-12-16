@@ -4,9 +4,20 @@ How to connect the app to a hosted Supabase project. Do this once per project.
 
 ## 1. Keys
 
-Copy `.env.local.example` to `.env.local` and fill in both values from the project's **Connect** or **API Keys** page. Use the **publishable** key. The app never needs the secret (service role) key, so leave it out. Git ignores `.env.local`.
+Copy `.env.local.example` to `.env.local` and fill in the first two values from the project's **Connect** or **API Keys** page. Use the **publishable** key there. The other two are for news, below. Git ignores `.env.local`.
 
 Restart `pnpm dev` after changing it.
+
+### Keys for news
+
+News stays hidden until both of these are set. Both are secrets: never give them a name starting with `NEXT_PUBLIC_`, and never paste them in a chat or commit them.
+
+- `ANTHROPIC_API_KEY`: lets the AI sort posts and write headlines. Make one at [platform.claude.com](https://platform.claude.com) under **API Keys**. The account needs credit. Set a monthly spend limit while you're there.
+- `SUPABASE_SECRET_KEY`: lets our server save what the AI decided, so nobody can make up their own headline or price move. It's the **secret** key on Supabase's **API Keys** page. If you connected Supabase to Vercel, Vercel already has it (`SUPABASE_SERVICE_ROLE_KEY` works too).
+
+On Vercel, add them under **Settings → Environment Variables**, then redeploy. Changes don't reach a site that's already deployed.
+
+When someone posts news, the post and the name and ticker of the person it's about go to Anthropic. So does a reply, with the headline it answers. Trade reasons don't.
 
 ## 2. Database
 
@@ -21,6 +32,7 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 7. `supabase/migrations/20261216000004_chatter_lines.sql` (the Street chatter jokes)
 8. `supabase/migrations/20261216000005_no_backing_yourself.sql` (nobody can back their own stock)
 9. `supabase/migrations/20261216000006_safety.sql` (freezing, blocking, hiding reasons, pile-ons, and reports)
+10. `supabase/migrations/20261216000007_news.sql` (news, votes, and replies)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 

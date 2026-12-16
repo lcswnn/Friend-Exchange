@@ -13,8 +13,9 @@ select * from private.open_reports;
 | `about` | Who the report is about |
 | `what` | What they wrote, as it was when it was reported. For a report about a person, their name and ticker |
 | `reason` | `hateful`, `bullying`, `private` (private info), or `other` |
-| `trade_id` | The trade the words are on. Empty for a report about a person |
+| `trade_id` | The trade the words are on. Empty for a report about a person or news |
 | `open_about_them` | How many open reports there are about the same person |
+| `news_id` | The news the report is about. `what` shows the headline, what the poster typed, and any reply |
 
 ## Do something about it
 
@@ -22,6 +23,12 @@ Take down what someone wrote. The trade stays, and the reports about it close:
 
 ```sql
 select private.remove_caption(123); -- the trade_id
+```
+
+Take down news, along with its votes and reply. Its price move is undone, and the reports about it close:
+
+```sql
+select private.remove_news(123); -- the news_id
 ```
 
 Ban someone. This removes them from every exchange, gives everyone backing them their chips back, and closes the reports about them. They can't log back in to play:

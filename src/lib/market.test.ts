@@ -97,6 +97,15 @@ describe("why a price moved", () => {
     expect(whyMoved(jake, [trade("maya"), chatter(-4)])).toBe("1 person backed Jake in the past day. Street chatter moved Jake down 4.0%.");
     expect(whyMoved(stock("theo"), [chatter(3), chatter(3, { about: "theo", minutesAgo: 2 * DAY })])).toContain("Quiet.");
   });
+  it("puts news first", () => {
+    const news = (changePct: number, more: object = {}) =>
+      ({ key: "n", kind: "news", id: 1, by: "maya", about: "jake", minutesAgo: 5, headline: "X", direction: "up", changePct, state: "confirmed", open: true, confirms: 2, caps: 0, needed: 2, myVote: null, canVote: false, ...more }) as FeedItem;
+    expect(whyMoved(jake, [trade("maya"), news(10)])).toBe("News moved Jake up 10.0%. 1 person backed Jake in the past day.");
+    expect(whyMoved(jake, [news(10), news(-10)])).toBe("News moved Jake down 1.0%.");
+    expect(whyMoved(stock("theo", 9.95), [news(0, { about: "theo", state: "waiting" })])).toContain("Quiet.");
+    expect(unreadIn([news(10)], 60, "maya")).toBe(0);
+    expect(unreadIn([news(10)], 60, "jake")).toBe(1);
+  });
 });
 
 describe("money", () => {

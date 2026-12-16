@@ -9,6 +9,8 @@ import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
+import { NewsItem } from "./NewsItem";
+import { PostNews } from "./PostNews";
 import { Report } from "./Report";
 import { ShareChatter } from "./ShareChatter";
 
@@ -16,13 +18,14 @@ const PAGE = 10;
 
 /** Everything that happens in the exchange, newest first: trades, news, big price moves, Street chatter, and new listings. */
 export function FeedPanel() {
-  const { exchange } = useMarket();
+  const { exchange, newsOn } = useMarket();
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="text-4xl leading-tight">The feed</h1>
         <ExchangePicker />
       </div>
+      {newsOn && <PostNews key={`news ${exchange.id}`} />}
       <FeedList key={exchange.id} />
     </div>
   );
@@ -95,19 +98,8 @@ function Item({ item }: { item: FeedItem }) {
     );
   }
   if (item.kind === "news") {
-    return (
-      <>
-        <Face person={about} size={52} />
-        <div className="min-w-0 flex-1">
-          <p className="font-mono leading-snug font-bold wrap-break-word">
-            <WithTickers text={item.headline} />
-          </p>
-          <p className="mt-1 text-lg">
-            <Change pct={item.changePct} className="text-base" /> {item.status}, <Time minutes={item.minutesAgo} />
-          </p>
-        </div>
-      </>
-    );
+    const by = person(item.by);
+    return by ? <NewsItem item={item} about={about} by={by} /> : null;
   }
   return (
     <>

@@ -1,4 +1,5 @@
 import type { AvatarOptions } from "./avatar";
+import type { NewsState } from "./news-rules";
 import { priceRules } from "./price-rules";
 
 /** One row of price history. Age instead of a date, so the server and browser always draw the same thing. */
@@ -38,7 +39,16 @@ export type Stock = {
 export type Holding = { id: string; shares: number; /** Chips spent on them. */ paid: number; /** Chips they'd sell for now. */ value: number };
 
 export type FeedItem = { key: string; minutesAgo: number; about: string } & (
-  | { kind: "news"; headline: string; status: string; changePct: number }
+  | {
+      kind: "news"; id: number; /** Who posted it. */ by: string; headline: string; direction: "up" | "down"; state: NewsState;
+      /** What it has done to the price so far. 0 while bad news waits to be confirmed. */
+      changePct: number;
+      /** Voting is still going. */
+      open: boolean;
+      confirms: number; caps: number; needed: number; myVote: "confirm" | "cap" | null; canVote: boolean;
+      /** The subject's reply. */
+      statement?: string;
+    }
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption?: string }
   | { kind: "chatter"; text: string; changePct: number }
   /** A price that has moved a lot in a day. */
@@ -48,8 +58,8 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "delisted" }
 );
 
-/** Something in the bell, always about you: Street chatter, or several people backing out of you at once. */
-export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" });
+/** Something in the bell, always about you: Street chatter, several people backing out of you at once, news a friend posted, or a fine for news that was called cap. */
+export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" } | { kind: "news" | "sec"; /** The headline. */ text: string });
 
 /** Everything one member sees in one exchange. */
 export type Exchange = {
@@ -116,8 +126,14 @@ export function bigMoves(history: PricePoint[]): { minutesAgo: number; changePct
 
 /** How many feed items arrived since you last read it. What you did yourself isn't news to you. */
 export function unreadIn(feed: FeedItem[], seen: number, me: string): number {
-  const mine = (item: FeedItem) => (item.kind === "trade" ? item.who === me : (item.kind === "listed" || item.kind === "delisted") && item.about === me);
+  const mine = (item: FeedItem) => (item.kind === "trade" ? item.who === me : item.kind === "news" ? item.by === me : (item.kind === "listed" || item.kind === "delisted") && item.about === me);
   return feed.filter((item) => item.minutesAgo < seen && !mine(item)).length;
+}
+
+/** The newest thing worth pointing to on someone's chart from the past day: news that moved the price, or Street chatter. */
+export function lastEvent(id: string, feed: FeedItem[]): Stock["note"] {
+  const item = feed.find((i) => i.about === id && i.minutesAgo <= DAY && (i.kind === "chatter" || (i.kind === "news" && i.changePct !== 0)));
+  return item && { minutesAgo: item.minutesAgo, text: item.kind === "news" ? "News" : "Street chatter" };
 }
 
 /** The newest Street chatter about someone in the past day. */
@@ -132,6 +148,10 @@ export function whyMoved(stock: Stock, feed: FeedItem[]): string {
   const count = (n: number) => (n === 1 ? "1 person" : `${n} people`);
   const [back, out] = [people.back.size, people.out.size];
   const reasons: string[] = [];
+  let news = 1;
+  for (const item of feed) if (item.kind === "news" && item.about === stock.id && item.minutesAgo <= DAY) news *= 1 + item.changePct / 100;
+  const newsPct = (news - 1) * 100;
+  if (Math.abs(newsPct) >= 0.05) reasons.push(`News moved ${stock.name} ${newsPct > 0 ? "up" : "down"} ${Math.abs(newsPct).toFixed(1)}%.`);
   if (back && out) reasons.push(`${count(back)} backed ${stock.name} and ${count(out)} backed out in the past day.`);
   else if (back) reasons.push(`${count(back)} backed ${stock.name} in the past day.`);
   else if (out) reasons.push(`${count(out)} backed out of ${stock.name} in the past day.`);

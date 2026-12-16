@@ -159,6 +159,17 @@ function Notices() {
                       <Change pct={n.changePct} className="text-base" /> Street chatter, <Ago minutes={n.minutesAgo} />
                     </span>
                   </>
+                ) : n.kind === "news" || n.kind === "sec" ? (
+                  <>
+                    {n.kind === "news" ? "Someone posted news about you: " : "Friends called cap on your news, so your own price took a hit: "}
+                    <span className="font-mono text-base font-bold">{n.text}</span>
+                    <span className="block">
+                      <Link href="/feed" onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
+                        {n.kind === "news" ? "See it and reply" : "See it"}
+                      </Link>
+                      , <Ago minutes={n.minutesAgo} />
+                    </span>
+                  </>
                 ) : (
                   <>
                     Several people backed out of you at once, so we paused trading on your stock for {priceRules.haltHours === 1 ? "an hour" : `${priceRules.haltHours} hours`}. Only you got this notice.
