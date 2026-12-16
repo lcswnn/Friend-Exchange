@@ -5,7 +5,7 @@ import { createClient } from "./supabase/server";
 
 type MemberRow = {
   id: string; name: string; ticker: string; avatar: unknown; listed: boolean; price: number; net_worth: number;
-  halted_minutes: number | null; cooling: boolean; backers: number; history: [minutesAgo: number, price: number][];
+  halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; backers: number; history: [minutesAgo: number, price: number][];
 };
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null }
@@ -13,10 +13,13 @@ type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "listed"; back: boolean }
   | { kind: "delisted" }
 );
+/** Chatter notices from before there were other kinds don't say what they are. */
+type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" });
 type ExchangeRow = {
   id: string; name: string; code: string; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
-  notices: { key: string; minutes_ago: number; text: string; move: number; read: boolean }[];
+  notices: NoticeRow[];
+  blocked: string[];
 };
 
 /** Every exchange the signed-in person is in, newest first. `me` is their account id. */
@@ -38,7 +41,11 @@ function readExchange(row: ExchangeRow): Exchange {
       const chatter = lastChatter(s.id, feed);
       return chatter ? { ...s, note: { minutesAgo: chatter.minutesAgo, text: "Street chatter" } } : s;
     }),
-    notices: row.notices.map(({ minutes_ago, move, ...notice }) => ({ ...notice, minutesAgo: minutes_ago, changePct: move * 100 })),
+    notices: row.notices.map((n) => {
+      const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
+      return n.kind ? { ...notice, kind: n.kind } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
+    }),
+    blocked: row.blocked,
   };
 }
 
@@ -53,6 +60,10 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
     backers: row.backers,
     netWorth: net_worth,
     haltedMinutes: halted_minutes,
+    pileOn: row.pile_on,
+    frozen: row.frozen,
+    captionsHidden: row.captions_hidden,
+    blocksMe: row.blocks_me,
     cooling: row.cooling,
     history: history.map(([minutesAgo, price]) => ({ minutesAgo, price })),
   };

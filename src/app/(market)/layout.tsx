@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AuthCard } from "@/components/account/AuthCard";
+import { logOut } from "@/app/(account)/actions";
+import { AuthCard, textLink } from "@/components/account/AuthCard";
 import { StartCard } from "@/components/account/StartCard";
 import { MarketHeader } from "@/components/market/MarketHeader";
 import { MarketProvider } from "@/components/market/MarketProvider";
@@ -31,6 +32,19 @@ export default function MarketLayout({ children }: { children: ReactNode }) {
 async function Market({ children }: { children: ReactNode }) {
   const { viewer, account } = await getViewer();
   if (!account) redirect(redirectFor("/home", viewer) ?? "/login");
+  if (account.banned) {
+    return (
+      <Opening>
+        <AuthCard title="Account closed" seed="closed" intro="This account was removed for breaking the rules, so it can't be used any more.">
+          <form action={logOut} className="text-center text-lg">
+            <button type="submit" className={`cursor-pointer ${textLink}`}>
+              Log out
+            </button>
+          </form>
+        </AuthCard>
+      </Opening>
+    );
+  }
   const { me, exchanges } = await loadMarket();
   if (exchanges.length === 0) {
     return (

@@ -9,6 +9,7 @@ import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
+import { Report } from "./Report";
 import { ShareChatter } from "./ShareChatter";
 
 const PAGE = 10;
@@ -119,7 +120,7 @@ function Item({ item }: { item: FeedItem }) {
         </p>
         <p className="mt-1 text-lg">
           <Change pct={item.changePct} className="text-base" /> Street chatter, <Time minutes={item.minutesAgo} />
-          <span aria-hidden className="mx-2">·</span>
+          <Dot />
           <ShareChatter person={about} text={item.text} changePct={item.changePct} />
         </p>
       </div>
@@ -145,11 +146,18 @@ function TradeItem({ item, who, about }: { item: Extract<FeedItem, { kind: "trad
         {item.caption && <p className="text-xl leading-snug wrap-break-word">“{item.caption}”</p>}
         <p className="mt-1 text-lg">
           <span className="font-mono text-base">${item.price.toFixed(2)}</span> a share, <Time minutes={item.minutesAgo} />
+          {item.caption && who.id !== me && <Report person={who} trade={Number(item.key.replace("trade-", ""))} before={<Dot />} />}
         </p>
       </div>
     </>
   );
 }
+
+const Dot = () => (
+  <span aria-hidden className="mx-2">
+    ·
+  </span>
+);
 
 export function Time({ minutes }: { minutes: number }) {
   return <span className="whitespace-nowrap">{ago(minutes)}</span>;

@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { setListed } from "@/app/(market)/actions";
+import { useState } from "react";
 import { textLink } from "@/components/account/AuthCard";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
@@ -12,8 +11,9 @@ import { theme } from "@/lib/theme";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
+import { YourStock } from "./YourStock";
 
-/** One exchange: who's winning, the link that lets friends in, and your own listing. */
+/** One exchange: who's winning, the link that lets friends in, and the controls for your own stock. */
 export function ExchangePage() {
   const { exchange, exchanges } = useMarket();
   return (
@@ -24,7 +24,7 @@ export function ExchangePage() {
       </div>
       <Invite key={exchange.id} />
       <Leaderboard />
-      <YourListing key={`listing-${exchange.id}`} />
+      <YourStock key={`stock-${exchange.id}`} />
       <p className="mt-12 text-lg">
         Got another group chat?{" "}
         <Link href="/start" className={textLink}>
@@ -96,55 +96,6 @@ function Leaderboard() {
           );
         })}
       </ol>
-    </section>
-  );
-}
-
-/** Take yourself off the exchange, or go back on. */
-function YourListing() {
-  const { exchange, mine } = useMarket();
-  const [sure, setSure] = useState(false);
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
-  const ticker = <span className="font-mono font-bold">${mine.ticker}</span>;
-
-  const change = (listed: boolean) =>
-    start(async () => {
-      setError((await setListed(exchange.id, listed)).error);
-      setSure(false);
-    });
-
-  return (
-    <section className="mt-12">
-      <h2 className="text-3xl">Your listing</h2>
-      {!mine.listed ? (
-        <>
-          <p className="mt-1 mb-3 text-lg leading-snug">You&apos;re off the exchange, so nobody can trade {ticker}. You can still back your friends.</p>
-          <ActionButton seed="relist" disabled={pending} onClick={() => change(true)}>
-            List me again
-          </ActionButton>
-        </>
-      ) : sure ? (
-        <>
-          <p className="mt-1 mb-3 text-lg leading-snug">Everyone backing you gets their shares cashed out. You can list again any time.</p>
-          <div className="flex flex-wrap gap-4">
-            <ActionButton seed="delist-yes" disabled={pending} onClick={() => change(false)}>
-              Yes, take me off
-            </ActionButton>
-            <ActionButton variant="ghost" seed="delist-no" disabled={pending} onClick={() => setSure(false)}>
-              Stay listed
-            </ActionButton>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="mt-1 mb-3 text-lg leading-snug">{ticker} is listed, so your friends can back you here.</p>
-          <ActionButton variant="ghost" seed="delist" onClick={() => setSure(true)}>
-            Take me off the exchange
-          </ActionButton>
-        </>
-      )}
-      {error && <p role="alert" className="mt-2 text-lg text-red-ink">{error}</p>}
     </section>
   );
 }

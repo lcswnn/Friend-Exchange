@@ -33,7 +33,7 @@ Backed is a play-money stock market where each person in a friend group is a sto
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
-| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and your own listing. Your money is a chip in the top bar. One exchange at a time, with a switcher |
+| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
 | Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
@@ -243,7 +243,8 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 
 - When several members sell one ticker within a short window with no news behind it, trading on that ticker pauses and its owner is notified privately. Thresholds are starting values to tune.
 - **Rule (starting values):** if at least max(3, 25% of the other members) distinct people back out of one ticker within 30 minutes, and there's no confirmed bad news about it in the last 24 hours, trading on it pauses (same 1-hour halt as the circuit breaker). The owner gets a private notice with freeze and block buttons.
-- A ticker owner can freeze their stock or block specific members from trading it.
+- A ticker owner can freeze their stock or block specific members from trading it. Freezing stops every trade, and the stock's daily ticks. Someone who's blocked is cashed out at the normal sell price, so their chips aren't stuck, and what they wrote on that stock is hidden. They aren't sent a notice.
+- Everyone sees that trading is paused because several people backed out at once. Only the owner gets the notice.
 - Sells stay attributed to names. There is no anonymous selling.
 
 ### Scope
@@ -256,7 +257,7 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 ### Enforcement
 
 - Share images show only AI-written headlines, approved Street chatter templates, and numbers, never raw captions.
-- A report button on every caption, news item, and ticker. Reports go to the app owner, who removes content and bans repeat offenders.
+- A report button on every caption, news item, and ticker. Reports go to the app owner, who removes content and bans repeat offenders. In v1 the owner does this in the Supabase SQL Editor (`docs/safety.md`).
 - Terms of service with zero tolerance for identity-based abuse, and contact information published in the app (before any public launch).
 
 ### App Store requirements

@@ -1,0 +1,55 @@
+# Handling reports
+
+Reports land in the database. Nothing tells you when one arrives, so check every day or two while people are playing. Everything here runs in the Supabase **SQL Editor**.
+
+## See what's open
+
+```sql
+select * from private.open_reports;
+```
+
+| Column | What it is |
+| --- | --- |
+| `about` | Who the report is about |
+| `what` | What they wrote, as it was when it was reported. For a report about a person, their name and ticker |
+| `reason` | `hateful`, `bullying`, `private` (private info), or `other` |
+| `trade_id` | The trade the words are on. Empty for a report about a person |
+| `open_about_them` | How many open reports there are about the same person |
+
+## Do something about it
+
+Take down what someone wrote. The trade stays, and the reports about it close:
+
+```sql
+select private.remove_caption(123); -- the trade_id
+```
+
+Ban someone. This removes them from every exchange, gives everyone backing them their chips back, and closes the reports about them. They can't log back in to play:
+
+```sql
+select private.ban('$JAKE');
+```
+
+Nothing wrong with it? Close the report:
+
+```sql
+select private.dismiss_report(45); -- the report's id
+```
+
+## Undo a ban
+
+```sql
+update public.accounts set banned = false where ticker = 'JAKE';
+```
+
+They come back with their chips but off the exchange, and can list themselves again from the Exchanges tab.
+
+## What a ban doesn't stop
+
+A banned person can sign up again with another email, and rejoin if they still have the invite link. To shut an old link, give the exchange a new one. Everyone copies the new link from the Exchanges tab:
+
+```sql
+update public.exchanges set code = default where name = 'The group chat' returning id, code;
+```
+
+If two exchanges share that name, use `where id = '...'` instead, because this changes both.

@@ -33,13 +33,27 @@ export function TradePanel({ stock }: { stock: Stock }) {
   const quote = useQuote(order, priceOf(stock));
   const ticker = <span className="font-mono font-bold">${stock.ticker}</span>;
 
+  const closed = stock.blocksMe
+    ? { title: <>You can&apos;t trade {ticker}</>, why: "They've chosen who can trade them." }
+    : stock.frozen
+      ? { title: <>{ticker} is frozen</>, why: own ? "Nobody can trade it until you unfreeze it from the Exchanges tab." : `${stock.name} has stopped trading on their stock for now.` }
+      : null;
+  if (closed) {
+    return (
+      <Sketch key="closed" seed="trade-closed" fill={theme.paper} className="mt-6 p-5">
+        <h2 className="text-2xl">{closed.title}</h2>
+        <p className="mt-1 text-lg leading-snug">{closed.why}</p>
+      </Sketch>
+    );
+  }
+
   if (stock.haltedMinutes !== null) {
     const minutes = Math.max(1, Math.ceil(stock.haltedMinutes));
     return (
       <Sketch key="paused" seed="trade-paused" fill={theme.paper} className="mt-6 p-5">
         <h2 className="text-2xl">Trading on {ticker} is paused</h2>
         <p className="mt-1 text-lg leading-snug">
-          The price moved more than {priceRules.haltSwing * 100}% in a day, so everyone gets a breather. It opens again in {minutes === 1 ? "a minute" : `${minutes} minutes`}.
+          {stock.pileOn ? "Several people backed out at once" : `The price moved more than ${priceRules.haltSwing * 100}% in a day`}, so everyone gets a breather. It opens again in {minutes === 1 ? "a minute" : `${minutes} minutes`}.
         </p>
       </Sketch>
     );
@@ -108,17 +122,23 @@ export function TradePanel({ stock }: { stock: Stock }) {
             <Summary order={order} quote={quote} stock={stock} />
           </p>
         </div>
-        <SketchField
-          label={side === "back" ? "Why? (optional)" : "Why are you out? (optional)"}
-          name="caption"
-          autoComplete="off"
-          maxLength={CAPTION_MAX}
-          placeholder="Everyone in the exchange sees this"
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          error={result.error}
-          hint={own ? "You can't back yourself any more, but you can back out of the shares you have." : undefined}
-        />
+        {stock.captionsHidden ? (
+          <p role="alert" className="mt-1 mb-2 min-h-6 text-lg leading-6 text-red-ink">
+            {result.error}
+          </p>
+        ) : (
+          <SketchField
+            label={side === "back" ? "Why? (optional)" : "Why are you out? (optional)"}
+            name="caption"
+            autoComplete="off"
+            maxLength={CAPTION_MAX}
+            placeholder="Everyone in the exchange sees this"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            error={result.error}
+            hint={own ? "You can't back yourself any more, but you can back out of the shares you have." : undefined}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <ActionButton type="submit" size="lg" seed="trade-go" disabled={pending || !ready}>
             <span>

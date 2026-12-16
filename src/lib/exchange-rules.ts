@@ -24,6 +24,18 @@ export const orderSchema = z.object({
 });
 export type Order = z.infer<typeof orderSchema>;
 
+/** What a report can say is wrong. */
+export const REPORT_REASONS = { hateful: "Hateful", bullying: "Bullying", private: "Private info", other: "Something else" } as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+export const reportSchema = z.object({
+  exchange: z.uuid(),
+  person: z.uuid(),
+  /** The trade whose reason is being reported. Null when it's about the person. */
+  trade: z.int().nullable(),
+  reason: z.enum(Object.keys(REPORT_REASONS) as [ReportReason, ...ReportReason[]]),
+});
+
 /** Cookies. The exchange you last looked at, and the invite you're in the middle of accepting. */
 export const EXCHANGE_COOKIE = "exchange";
 export const JOINING_COOKIE = "joining";

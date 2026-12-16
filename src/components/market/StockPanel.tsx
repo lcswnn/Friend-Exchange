@@ -4,6 +4,7 @@ import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
+import { Report } from "./Report";
 import { ChartWithRanges } from "./StockChart";
 import { TradePanel } from "./TradePanel";
 
@@ -36,6 +37,11 @@ export function StockPanel() {
           <ChartWithRanges stock={viewing} />
           <TradePanel key={`${exchange.id} ${viewing.id}`} stock={viewing} />
           <KeyNumbers stock={viewing} />
+          {viewing.id !== me && (
+            <p className="mt-6 text-lg">
+              <Report key={`${exchange.id} ${viewing.id}`} person={viewing} label={`Report ${viewing.name}`} />
+            </p>
+          )}
         </>
       ) : (
         <p className="text-xl leading-snug">

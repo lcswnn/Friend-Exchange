@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/app/(account)/actions";
-import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, orderSchema, type Order } from "@/lib/exchange-rules";
+import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, orderSchema, reportSchema, type Order } from "@/lib/exchange-rules";
 import { priceRules } from "@/lib/price-rules";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,6 +72,8 @@ const refusals: Record<string, string> = {
   no_chips: "You don't have enough chips for that.",
   no_shares: "You don't have that many shares.",
   price_moved: "The price just moved. Check the new one and try again.",
+  blocked: "You can't trade them.",
+  frozen: "They just froze trading on their stock.",
   halted: "Trading just paused after a big swing.",
   not_listed: "They just took themselves off the exchange.",
   blocked_caption: "That reason's off the exchange. Try another.",
@@ -97,15 +99,47 @@ export async function placeTrade(raw: Order & { caption: string; shown: number }
   return { error: OOPS };
 }
 
-/** Takes your stock off an exchange, or puts it back. */
-export async function setListed(exchange: string, listed: boolean): Promise<FormState> {
+/** Runs one of the functions that change something about your own stock. */
+async function changeMyStock(name: "set_listed" | "set_frozen" | "set_captions_hidden" | "set_blocked", args: Record<string, unknown>): Promise<FormState> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("set_listed", { p_exchange: exchange, p_listed: listed });
+  const { data, error } = await supabase.rpc(name, args);
   if (data === "ok") {
     refresh();
     return {};
   }
-  console.error(`[market] set listed: ${error?.message ?? data}`);
+  console.error(`[market] ${name}: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+/** Takes your stock off an exchange, or puts it back. */
+export async function setListed(exchange: string, listed: boolean) {
+  return changeMyStock("set_listed", { p_exchange: exchange, p_listed: listed });
+}
+
+/** Stops or restarts all trading on your stock. */
+export async function setFrozen(exchange: string, frozen: boolean) {
+  return changeMyStock("set_frozen", { p_exchange: exchange, p_frozen: frozen });
+}
+
+/** Hides or shows the reasons people write when they trade your stock. */
+export async function setCaptionsHidden(exchange: string, hidden: boolean) {
+  return changeMyStock("set_captions_hidden", { p_exchange: exchange, p_hidden: hidden });
+}
+
+/** Stops someone from trading your stock, or lets them again. */
+export async function setBlocked(exchange: string, person: string, blocked: boolean) {
+  return changeMyStock("set_blocked", { p_exchange: exchange, p_person: person, p_blocked: blocked });
+}
+
+/** Tells the app's owner about a person, or something they wrote. */
+export async function report(raw: z.input<typeof reportSchema>): Promise<FormState> {
+  const parsed = reportSchema.safeParse(raw);
+  if (!parsed.success) return { error: OOPS };
+  const supabase = await createClient();
+  const { exchange, person, trade, reason } = parsed.data;
+  const { data, error } = await supabase.rpc("report", { p_exchange: exchange, p_person: person, p_trade: trade, p_reason: reason });
+  if (data === "ok") return {};
+  console.error(`[market] report: ${error?.message ?? data}`);
   return { error: OOPS };
 }
 

@@ -14,6 +14,10 @@ export const priceRules = {
   /** A day's move past this pauses trading, for this many hours. */
   haltSwing: 0.4,
   haltHours: 1,
+  /** A pile-on: this many people, or this share of everyone else if that's more, backing out of one person within this many minutes. */
+  pileOnPeople: 3,
+  pileOnShare: 0.25,
+  pileOnMinutes: 30,
   marketMin: 0.9,
   marketMax: 1.1,
   /** The furthest daily ticks can take a stock from where it opened. */

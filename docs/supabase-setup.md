@@ -20,6 +20,7 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 6. `supabase/migrations/20261216000003_self_moving_prices.sql` (prices that tick every 15 minutes, Street chatter, and the bell)
 7. `supabase/migrations/20261216000004_chatter_lines.sql` (the Street chatter jokes)
 8. `supabase/migrations/20261216000005_no_backing_yourself.sql` (nobody can back their own stock)
+9. `supabase/migrations/20261216000006_safety.sql` (freezing, blocking, hiding reasons, pile-ons, and reports)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
@@ -51,6 +52,10 @@ Under **Authentication → Emails → Templates**, replace the message body of t
 ## 5. Email delivery
 
 Supabase's built-in sender is for testing only. It sends 2 messages an hour, and only to members of the project's team. Before friends can join, set up custom SMTP (such as Resend) under **Authentication → Emails → SMTP Settings**. It needs a domain.
+
+## Reports
+
+Once friends are playing, check for reports every day or two: `docs/safety.md`.
 
 ## Local copy for tests
 

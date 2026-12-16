@@ -21,6 +21,14 @@ export type Stock = {
   listed: boolean;
   /** Minutes until trading starts again after a big swing. Null when it's open. */
   haltedMinutes: number | null;
+  /** The pause is because several people backed out at once, not because of a price swing. */
+  pileOn: boolean;
+  /** They've stopped all trading on their stock. */
+  frozen: boolean;
+  /** They don't want people's reasons shown on their stock. */
+  captionsHidden: boolean;
+  /** They've blocked you from trading them. */
+  blocksMe: boolean;
   /** True while there's hype left from trading to fade away. */
   cooling: boolean;
   /** Chips plus what their shares would sell for. */
@@ -40,8 +48,8 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "delisted" }
 );
 
-/** Something in the bell: Street chatter about you. */
-export type Notice = { key: string; minutesAgo: number; text: string; changePct: number; read: boolean };
+/** Something in the bell, always about you: Street chatter, or several people backing out of you at once. */
+export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" });
 
 /** Everything one member sees in one exchange. */
 export type Exchange = {
@@ -57,6 +65,8 @@ export type Exchange = {
   /** Minutes since you last read the feed. */
   feedSeen: number;
   notices: Notice[];
+  /** People you've blocked from your stock here. */
+  blocked: string[];
 };
 
 export const DAY = 24 * 60;

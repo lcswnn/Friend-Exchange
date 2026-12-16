@@ -14,11 +14,15 @@ const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
   backers: 0,
   listed: true,
   haltedMinutes: null,
+  pileOn: false,
+  frozen: false,
+  captionsHidden: false,
+  blocksMe: false,
   cooling: false,
   netWorth: 1_000,
   ...more,
 });
-const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, members, chips: 1_000, holdings: [], feed: [], feedSeen: 0, notices: [] });
+const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, members, chips: 1_000, holdings: [], feed: [], feedSeen: 0, notices: [], blocked: [] });
 
 const group = exchange("g1", "Group 1", [stock(ME, 12, { name: "Lucas", ticker: "GINJA" }), stock("jake", 14), stock("maya", 10.2), stock("theo", 8), stock("priya", 11)]);
 const league = exchange("g2", "Group 2", [stock(ME, 10, { name: "Lucas", ticker: "GINJA" }), stock("sam", 11), stock("jake", 10)]);
