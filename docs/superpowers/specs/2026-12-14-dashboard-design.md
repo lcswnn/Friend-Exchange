@@ -18,12 +18,12 @@ The first page after signing in: a hand-drawn take on a Yahoo Finance or Schwab 
 
 ## Layout
 
-- **Top:** logo, oval search box, your money as a chip (net worth; opens the full breakdown), notifications bell, your avatar (profile, log out). Ticker tape under it.
+- **Top:** logo, a Feed tab, oval search box, your money as a chip (net worth; opens the full breakdown), notifications bell, your avatar (profile, log out). Ticker tape under it.
 - **Left:** trending friends, the biggest moves today in either direction.
-- **Middle:** a stock's price, large drawn chart (1D, 1W, All), and key numbers, then the feed. It starts on your own stock. Picking anyone in search, trending, holdings, or the feed shows them here.
+- **Middle:** a stock's price, large drawn chart (1D, 1W, All), and key numbers. It starts on your own stock. Picking anyone in search, trending, holdings, or the feed shows them here.
 - **Right:** who you're backing.
-- **Feed:** every trade, news, big price moves (±5%, 10%, 20%, 30% in a day), Street chatter, and new listings. Ten at a time.
-- **Phones:** one column: chart, who you're backing, trending, feed. The money chip sits beside the search box.
+- **Feed:** on its own page at `/feed`, opened from the tab, with the exchange switcher. Moved off the dashboard on 2026-12-16 so it's easier to find and read. Shows every trade, news, big price moves (±5%, 10%, 20%, 30% in a day), Street chatter, and new listings. Ten at a time. The tab counts items newer than the last one you saw in this exchange, leaving out your own trades, and clears when you open the feed.
+- **Phones:** one column: chart, who you're backing, trending. The money chip sits beside the search box.
 
 ## Look
 

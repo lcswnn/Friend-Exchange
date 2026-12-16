@@ -62,6 +62,8 @@ type ExchangePlan = {
   members: Plan[];
   holdings: Holding[];
   feed: Draft<FeedItem>[];
+  /** Minutes since you last read the feed. */
+  feedSeen: number;
   notices: Draft<Notice>[];
 };
 
@@ -109,7 +111,7 @@ const groupOne: ExchangePlan = {
       market: 0.98,
       backers: 2,
     },
-    { id: "noor", outline: [[at(9), 10], [at(5), 10.2], [at(1), 10.3], [0, 10.36]], hype: 1.02, market: 1.01, backers: 1 },
+    { id: "noor", outline: [[at(9), 10], [at(5), 10.2], [at(1), 10.3], [7, 10.32], [6, 10.57], [0, 10.58]], hype: 1.02, market: 1.03, backers: 1 },
     { id: "lexi", outline: [[at(19), 10], [at(10), 11.6], [at(7), 12.4], [at(1), 12.2], [0, 11.9]], hype: 1.1, market: 1.0, backers: 3 },
   ],
   holdings: [
@@ -118,7 +120,12 @@ const groupOne: ExchangePlan = {
     { id: "maya", shares: 5, paid: 10.6 },
     { id: "theo", shares: 4, paid: 11.7 },
   ],
+  feedSeen: 10,
   feed: [
+    { kind: "trade", minutesAgo: 2, about: "maya", who: "theo", side: "back", shares: 2, price: 11.04, caption: "she saved me a brownie" },
+    { kind: "trade", minutesAgo: 4, about: ME, who: "priya", side: "back", shares: 1, price: 12.39, caption: "on time AND brought ice" },
+    { kind: "chatter", minutesAgo: 6, about: "noor", text: "A submarine cook in Norfolk backed 30 shares of {noor} after losing a bet with the radar.", changePct: 2.4 },
+    { kind: "trade", minutesAgo: 9, about: "jake", who: "noor", side: "back", shares: 2, price: 14.15, caption: "he lapped me. twice." },
     { kind: "trade", minutesAgo: 12, about: "jake", who: "maya", side: "back", shares: 5, price: 14.12, caption: "he actually did it" },
     { kind: "trade", minutesAgo: 48, about: ME, who: ME, side: "back", shares: 2, price: 12.31, caption: "I believe in me" },
     { kind: "trade", minutesAgo: at(0, 1, 25), about: "lexi", who: "noor", side: "out", shares: 2, price: 11.94 },
@@ -171,7 +178,9 @@ const groupTwo: ExchangePlan = {
     { id: "bea", shares: 6, paid: 12.4 },
     { id: "oscar", shares: 3, paid: 10.6 },
   ],
+  feedSeen: 10,
   feed: [
+    { kind: "trade", minutesAgo: 5, about: "sam", who: "bea", side: "back", shares: 3, price: 13.28, caption: "midfield is close range now" },
     { kind: "trade", minutesAgo: 35, about: "bea", who: "sam", side: "back", shares: 4, price: 14.83, caption: "nothing gets past her" },
     { kind: "news", minutesAgo: at(0, 7), about: "sam", headline: "{sam} ROCKETS ON MIDFIELD GOAL, KEEPER DECLINES TO COMMENT", status: "Confirmed by 5 friends", changePct: 10 },
     { kind: "news", minutesAgo: at(0, 7, 30), about: "oscar", headline: "{oscar} TUMBLES AFTER SCORING FOR THE WRONG TEAM", status: "Confirmed by 4 friends", changePct: -6 },
@@ -199,19 +208,23 @@ function build(plan: ExchangePlan, me: Me): Exchange {
     const who = id === ME ? me : { ...people[id], avatar: { ...avatarFromSeed(people[id].ticker), ...people[id].avatar } };
     return { id, name: who.name, ticker: tickerOf(id), avatar: who.avatar, history, note, hype, backers, fundamentals: price / hype / market };
   });
+  // On a tie, the move goes above the news that caused it.
+  const feed = [...movesIn(members), ...plan.feed]
+    .sort((a, b) => a.minutesAgo - b.minutesAgo)
+    .map((item, i): FeedItem => {
+      const key = `${plan.id}-${i}`;
+      if (item.kind === "news") return { ...item, key, headline: fill(item.headline) };
+      if (item.kind === "chatter") return { ...item, key, text: fill(item.text) };
+      return { ...item, key };
+    });
   return {
     id: plan.id,
     name: plan.name,
     members,
     chips: START_CHIPS - plan.holdings.reduce((spent, h) => spent + h.shares * h.paid, 0),
     holdings: plan.holdings,
-    // On a tie, the move goes above the news that caused it.
-    feed: [...movesIn(members), ...plan.feed].sort((a, b) => a.minutesAgo - b.minutesAgo).map((item, i): FeedItem => {
-      const key = `${plan.id}-${i}`;
-      if (item.kind === "news") return { ...item, key, headline: fill(item.headline) };
-      if (item.kind === "chatter") return { ...item, key, text: fill(item.text) };
-      return { ...item, key };
-    }),
+    feed,
+    feedSeen: feed.find((item) => item.minutesAgo >= plan.feedSeen)?.key ?? null,
     notices: plan.notices.map((n, i) => ({ ...n, key: `${plan.id}-${i}`, text: fill(n.text) })),
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { Exchange, Stock } from "@/lib/market";
+import { unreadIn, type Exchange, type Stock } from "@/lib/market";
 
 type Market = {
   /** Your account id. */
@@ -13,6 +13,8 @@ type Market = {
   mine: Stock;
   /** The stock on the dashboard's big chart. Yours unless you pick someone. */
   viewing: Stock;
+  /** Feed items in this exchange you haven't seen yet. */
+  unread: number;
   openExchange: (id: string) => void;
   /** Shows a person on the dashboard, switching exchange if they're not in this one. */
   view: (personId: string, exchangeId?: string) => void;
@@ -37,12 +39,18 @@ export function MarketProvider({ me, exchanges, children }: { me: string; exchan
   const find = (id: string) => exchange.members.find((s) => s.id === id);
   const mine = find(me)!;
 
+  // Being on the feed page counts as reading it, including anything that arrives while you're there.
+  const [read, setRead] = useState<Record<string, string>>({});
+  const newest = exchange.feed[0]?.key;
+  if (path === "/feed" && newest && read[exchange.id] !== newest) setRead({ ...read, [exchange.id]: newest });
+
   const market: Market = {
     me,
     exchanges,
     exchange,
     mine,
     viewing: find(personId) ?? mine,
+    unread: unreadIn(exchange.feed, read[exchange.id] ?? exchange.feedSeen, me),
     openExchange(id) {
       setExchangeId(id);
       setPersonId(me);

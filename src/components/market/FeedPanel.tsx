@@ -5,6 +5,7 @@ import { Sketch } from "@/components/sketch/Sketch";
 import { ago, type FeedItem, type Stock } from "@/lib/market";
 import { theme } from "@/lib/theme";
 import { Change } from "./Change";
+import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
 
@@ -13,10 +14,22 @@ const PAGE = 10;
 /** Everything that happens in the exchange, newest first: trades, news, big price moves, Street chatter, and new listings. */
 export function FeedPanel() {
   const { exchange } = useMarket();
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="text-4xl leading-tight">The feed</h1>
+        <ExchangePicker />
+      </div>
+      <FeedList key={exchange.id} />
+    </div>
+  );
+}
+
+function FeedList() {
+  const { exchange } = useMarket();
   const [shown, setShown] = useState(PAGE);
   return (
-    <section>
-      <h2 className="text-3xl">The feed</h2>
+    <>
       {exchange.feed.length === 0 ? (
         <p className="mt-2 text-lg">Quiet so far. Everything your friends do here shows up in this list.</p>
       ) : (
@@ -33,7 +46,7 @@ export function FeedPanel() {
           Show older
         </ActionButton>
       )}
-    </section>
+    </>
   );
 }
 

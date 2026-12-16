@@ -42,6 +42,8 @@ export type Exchange = {
   holdings: Holding[];
   /** Newest first. */
   feed: FeedItem[];
+  /** Key of the newest item the last time you read the feed. Null if you never have. */
+  feedSeen: string | null;
   notices: Notice[];
 };
 
@@ -89,6 +91,13 @@ export function bigMoves(history: PricePoint[]): { minutesAgo: number; changePct
     passed[way] = marks;
     return [{ minutesAgo, changePct, price }];
   });
+}
+
+/** How many feed items are newer than the last one you saw. Your own trades aren't news to you. */
+export function unreadIn(feed: FeedItem[], seen: string | null, me: string): number {
+  const last = feed.findIndex((item) => item.key === seen);
+  const newer = last === -1 ? feed : feed.slice(0, last);
+  return newer.filter((item) => item.kind !== "trade" || item.who !== me).length;
 }
 
 /** Everyone but you, biggest move today first, in either direction. */

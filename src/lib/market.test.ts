@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { avatarFromSeed } from "./avatar";
-import { DAY, ago, bigMoves, changeIn, chips, dayChange, friendsIn, money, pointsIn, priceOf, searchMarket, signed, trending } from "./market";
+import { DAY, ago, bigMoves, changeIn, chips, dayChange, friendsIn, money, pointsIn, priceOf, searchMarket, signed, trending, unreadIn, type FeedItem } from "./market";
 import { ME, sampleExchanges } from "./sample-market";
 
 const me = { name: "Lucas", ticker: "GINJA", avatar: avatarFromSeed("GINJA") };
@@ -92,6 +92,19 @@ describe("search", () => {
   ])("%j finds %j", (q, expected) => expect(find(q)).toEqual(expected));
 });
 
+describe("unread feed items", () => {
+  const trade = (key: string, who: string): FeedItem => ({ kind: "trade", key, minutesAgo: 1, about: "jake", who, side: "back", shares: 1, price: 10 });
+  const feed = [trade("c", "maya"), trade("b", "dev"), trade("a", "maya")];
+  it("counts what's newer than the last item you saw", () => {
+    expect(unreadIn(feed, "a", ME)).toBe(2);
+    expect(unreadIn(feed, "c", ME)).toBe(0);
+  });
+  it("counts everything if you've never opened the feed", () => expect(unreadIn(feed, null, ME)).toBe(3));
+  it("counts again when something arrives after you've read it all", () => expect(unreadIn([trade("d", "theo"), ...feed], "c", ME)).toBe(1));
+  it("leaves out your own trades", () => expect(unreadIn([trade("d", ME), ...feed], "c", ME)).toBe(0));
+  it("has nothing to count in an empty feed", () => expect(unreadIn([], null, ME)).toBe(0));
+});
+
 describe("labels", () => {
   it.each([[0, "now"], [12, "12m ago"], [190, "3h ago"], [DAY - 1, "23h ago"], [3 * DAY, "3d ago"]])("%i minutes is %s", (m, text) => expect(ago(m)).toBe(text));
   it("formats chips and gains", () => {
@@ -108,6 +121,9 @@ describe("sample market", () => {
     const text = JSON.stringify(exchanges);
     expect(text).toContain("$GINJA ARRIVES ON TIME");
     expect(text).not.toMatch(/\{\w+\}/);
+  });
+  it("starts with new activity in each exchange", () => {
+    expect(exchanges.map((e) => unreadIn(e.feed, e.feedSeen, ME))).toEqual([4, 1]);
   });
   it.each(["JAKE", "PRIYA"])("keeps tickers unique when the real person is $%s", (ticker) => {
     for (const e of sampleExchanges({ ...me, ticker })) {
@@ -126,6 +142,7 @@ describe("sample market", () => {
     expect(kinds).toContain("move");
     expect(kinds).toContain("listed");
     expect(e.feed.some((f) => f.kind === "trade" && f.side === "out")).toBe(true);
+    expect(e.feed.map((f) => f.key)).toContain(e.feedSeen);
     const ages = e.feed.map((f) => f.minutesAgo);
     expect(ages).toEqual([...ages].sort((a, b) => a - b));
     for (const s of e.members) {

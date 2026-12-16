@@ -1,17 +1,13 @@
 "use client";
 import { Sketch } from "@/components/sketch/Sketch";
-import { FeedPanel } from "./FeedPanel";
 import { BackingPanel } from "./MoneyPanel";
 import { StockPanel } from "./StockPanel";
 import { TrendingPanel } from "./TrendingPanel";
 
 const areas =
-  "[grid-template-areas:'chart''backing''trend''feed'] md:grid-cols-2 md:[grid-template-areas:'chart_chart''backing_trend''feed_feed'] xl:grid-cols-[19rem_minmax(0,1fr)_17rem] xl:grid-rows-[auto_1fr] xl:[grid-template-areas:'trend_chart_backing''trend_feed_backing']";
+  "[grid-template-areas:'chart''backing''trend'] md:grid-cols-2 md:[grid-template-areas:'chart_chart''backing_trend'] xl:grid-cols-[19rem_minmax(0,1fr)_17rem] xl:[grid-template-areas:'trend_chart_backing']";
 
-/** Side columns stay in view beside a long feed, if the window is tall enough to show them whole. */
-const followsScroll = "xl:[@media(min-height:46rem)]:sticky xl:top-6";
-
-/** One sheet ruled into columns: trending, the chart and feed, and who you're backing. Phones stack them, chart first. */
+/** One sheet ruled into columns: trending, the chart, and who you're backing. Phones stack them, chart first. */
 export function Dashboard() {
   return (
     <div className={`grid gap-x-12 gap-y-12 ${areas}`}>
@@ -20,18 +16,11 @@ export function Dashboard() {
       </div>
       <div className="relative min-w-0 [grid-area:backing]">
         <ColumnRule side="left" />
-        <div className={followsScroll}>
-          <BackingPanel />
-        </div>
+        <BackingPanel />
       </div>
       <div className="relative min-w-0 [grid-area:trend]">
         <ColumnRule side="right" />
-        <div className={followsScroll}>
-          <TrendingPanel />
-        </div>
-      </div>
-      <div className="min-w-0 [grid-area:feed]">
-        <FeedPanel />
+        <TrendingPanel />
       </div>
     </div>
   );
