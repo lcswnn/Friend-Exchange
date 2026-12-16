@@ -6,7 +6,7 @@ import { sketchPaths } from "@/components/sketch/rough";
 import { toDiceBear, type AvatarOptions } from "@/lib/avatar";
 
 /** Drawn at half scale with DiceBear's square crop off, so big hair and the shoulders aren't cut flat. */
-const uncropped = { scale: 50, clip: false };
+export const uncropped = { scale: 50, clip: false };
 /** The part of that picture the circle shows, as fractions of its width: from just above the tallest hair to mid-shirt. */
 export const AVATAR_FRAME = { centerX: 0.53, top: 0.2, diameter: 0.62 };
 

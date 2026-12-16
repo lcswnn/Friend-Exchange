@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// People arrive here from a chat, not from another page, so there's no instant navigation to check for.
+export const instant = false;
+
 export default function InvitePage({ params }: PageProps<"/x/[code]">) {
   return (
     <Suspense fallback={<AuthCard title="You're invited" seed="invited" />}>

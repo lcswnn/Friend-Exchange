@@ -3,6 +3,7 @@ import { avatarFromSeed, avatarSchema } from "./avatar";
 import { bigMoves, lastEvent, type Exchange, type FeedItem, type Stock } from "./market";
 import type { NewsState } from "./news-rules";
 import { createClient } from "./supabase/server";
+import type { Teaser } from "./teaser";
 
 type MemberRow = {
   id: string; name: string; ticker: string; avatar: unknown; listed: boolean; price: number; net_worth: number;
@@ -83,13 +84,13 @@ function readFeedItem({ minutes_ago, ...row }: FeedRow): FeedItem {
   return item;
 }
 
-export type Teaser = { name: string; full: boolean; joined: boolean; members: { ticker: string; avatar: ReturnType<typeof avatarFromSeed>; price: number }[] };
+type TeaserRow = Omit<Teaser, "members"> & { members: { ticker: string; avatar: unknown; price: number; /** Missing until 20261216000009_link_preview.sql has been run. */ change?: number }[] };
 
 /** What anyone with an invite link can see. Null if the link is wrong. */
 export async function loadTeaser(code: string): Promise<Teaser | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("exchange_teaser", { p_code: code });
   if (error) throw new Error(`Couldn't load the invite: ${error.message}`);
-  const row = data as (Omit<Teaser, "members"> & { members: { ticker: string; avatar: unknown; price: number }[] }) | null;
-  return row && { ...row, members: row.members.map((m) => ({ ...m, avatar: avatarSchema.safeParse(m.avatar).data ?? avatarFromSeed(m.ticker) })) };
+  const row = data as TeaserRow | null;
+  return row && { ...row, members: row.members.map(({ change = 0, avatar, ...m }) => ({ ...m, avatar: avatarSchema.safeParse(avatar).data ?? avatarFromSeed(m.ticker), changePct: change * 100 })) };
 }

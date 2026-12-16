@@ -64,11 +64,29 @@ describe("what people can see", () => {
     const { data } = await visitor().rpc("exchange_teaser", { p_code: code });
     expect(data).toMatchObject({ name: "Group chat", full: false, joined: false });
     expect(Object.keys(data).sort()).toEqual(["full", "joined", "members", "name"]);
-    expect(Object.keys(data.members[0]).sort()).toEqual(["avatar", "price", "ticker"]);
+    expect(Object.keys(data.members[0]).sort()).toEqual(["avatar", "change", "price", "ticker"]);
     expect(data.members.map((m: { ticker: string }) => m.ticker)).toEqual([a.ticker, b.ticker]);
     expect(JSON.stringify(data)).not.toContain("secret");
     expect((await visitor().rpc("exchange_teaser", { p_code: "nope" })).data).toBeNull();
     expect((await a.client.rpc("exchange_teaser", { p_code: code })).data.joined).toBe(true);
+  });
+
+  it("shows link visitors how far each price has moved in a day, the same as members see", async () => {
+    const { people: [a, b, c], code, trade } = await group(3);
+    const changes = async () => Object.fromEntries((await visitor().rpc("exchange_teaser", { p_code: code })).data.members.map((m: { ticker: string; change: number }) => [m.ticker, m.change]));
+    const point = (person: string, age: string, price: number) =>
+      execSql(`insert into public.price_points (stock_id, at, price, fundamentals, hype, market, reason) select id, now() - interval '${age}', ${price}, 10, 1, 1, 'tick' from public.members where account_id = '${person}'`);
+
+    // Listed today: measured from the $10 they started at.
+    await trade(a, b, "back", 10);
+    expect((await changes())[b.ticker]).toBeCloseTo(0.1, 3);
+    expect((await changes())[a.ticker]).toBeCloseTo(0, 3);
+
+    // Listed for longer: measured from the last price before this time yesterday.
+    point(c.id, "3 days", 5);
+    point(c.id, "25 hours", 20);
+    point(c.id, "2 hours", 40);
+    expect((await changes())[c.ticker]).toBeCloseTo(-0.5, 3);
   });
 
   it("keeps everyone else out", async () => {

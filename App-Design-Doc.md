@@ -55,7 +55,7 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 ### Share moments
 
-- **Link preview:** when the link is pasted in a chat, the preview image shows the day's top mover, for example "$JAKE −34% today". It updates as prices move.
+- **Link preview:** when the link is pasted in a chat, the preview image shows the day's top mover, for example "$JAKE −34% today". When nobody has moved at least 1%, it shows members' faces and tickers instead. It updates as prices move, though chat apps may keep the first picture they load for a while.
 - **Closing-bell recap card:** a daily summary image of top gainers, top losers, the best headline, and the day's best Street chatter.
 - **Stock card:** any ticker's price, change, and latest headline as a shareable image.
 - **Street chatter card:** a ticker's avatar, the move (e.g. "$JAKE −4.2%"), and the made-up reason, as a shareable image.
