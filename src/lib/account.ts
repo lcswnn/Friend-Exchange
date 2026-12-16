@@ -1,5 +1,4 @@
 import "server-only";
-import { connection } from "next/server";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avatarFromSeed, avatarSchema, type AvatarOptions } from "./avatar";
@@ -37,8 +36,4 @@ export async function findViewer(supabase: SupabaseClient): Promise<Found> {
 }
 
 /** The person making this request. Looked up once per request. */
-export const getViewer = cache(async () => {
-  // Supabase reads the clock to check the session, which Next only allows once a real request is here.
-  await connection();
-  return findViewer(await createClient());
-});
+export const getViewer = cache(async () => findViewer(await createClient()));
