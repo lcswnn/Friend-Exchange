@@ -43,7 +43,7 @@ function Invite() {
 
   async function copy() {
     const link = window.location.origin + invitePath(exchange.code);
-    const ok = await navigator.clipboard.writeText(link).then(() => true, () => false);
+    const ok = await navigator.clipboard?.writeText(link).then(() => true, () => false);
     setCopied(ok ? "yes" : "failed");
   }
 
