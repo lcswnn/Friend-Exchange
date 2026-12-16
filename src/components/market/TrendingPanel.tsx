@@ -31,9 +31,9 @@ export function TrendingPanel() {
                 >
                   <Face person={s} size={52} />
                   <span className="min-w-0 flex-1">
-                    <span className="relative isolate inline-block max-w-full truncate px-0.5 text-xl leading-tight underline-offset-4 group-hover:underline">
+                    <span className="relative isolate inline-block max-w-full truncate pb-1 -mb-1 px-0.5 text-xl leading-tight underline-offset-4 group-hover:underline">
                       {selected && (
-                        <Sketch as="span" aria-hidden shape="highlight" seed={`trend-${s.ticker}`} fill={theme.green} roughness={1.6} className="absolute inset-0 -z-10" />
+                        <Sketch as="span" aria-hidden shape="highlight" seed={`trend-${s.ticker}`} fill={theme.green} roughness={1.6} className="absolute inset-x-0 top-0 bottom-1 -z-10" />
                       )}
                       {s.name}
                     </span>

@@ -114,7 +114,7 @@ function BlockList({ pending, run }: { pending: boolean; run: (change: () => Pro
             <li key={s.id} className="flex items-center gap-3 border-t border-ink/15 py-2">
               <Face person={s} size={44} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg leading-tight">{s.name}</span>
+                <span className="block truncate pb-1 -mb-1 text-lg leading-tight">{s.name}</span>
                 <span className="font-mono text-sm font-bold">${s.ticker}</span>
               </span>
               <button

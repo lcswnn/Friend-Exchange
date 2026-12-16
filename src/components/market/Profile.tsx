@@ -101,7 +101,7 @@ function Friends() {
                     <span className="truncate text-xl underline-offset-4 group-hover:underline">{person.name}</span>
                     <span className="font-mono text-sm font-bold">${person.ticker}</span>
                   </span>
-                  <span className="block truncate text-base leading-tight">{shared.map((e) => e.name).join(", ")}</span>
+                  <span className="block truncate pb-1 -mb-1 text-base leading-tight">{shared.map((e) => e.name).join(", ")}</span>
                 </span>
               </button>
             </li>

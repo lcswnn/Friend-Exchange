@@ -15,7 +15,7 @@ export function StockCard({ stock }: { stock: SampleStock }) {
           <Avatar seed={stock.ticker} size={56} className="rounded-full" />
         </Sketch>
         <div className="min-w-0">
-          <p className="truncate text-2xl leading-tight">{stock.name}</p>
+          <p className="truncate pb-1 -mb-1 text-2xl leading-tight">{stock.name}</p>
           <p className="font-mono text-sm font-bold">${stock.ticker}</p>
         </div>
       </div>

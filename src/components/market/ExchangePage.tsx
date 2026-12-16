@@ -80,7 +80,7 @@ function Leaderboard() {
                 <span className="w-7 shrink-0 text-center font-mono text-xl font-bold">{i + 1}</span>
                 <Face person={s} size={52} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xl leading-tight underline-offset-4 group-hover:underline">
+                  <span className="block truncate pb-1 -mb-1 text-xl leading-tight underline-offset-4 group-hover:underline">
                     {s.name}
                     {s.id === me && " (you)"}
                   </span>
