@@ -5,21 +5,6 @@ import { Change } from "@/components/market/Change";
 import { SectionTitle } from "./SectionTitle";
 import { StockCard } from "./StockCard";
 
-const steps = [
-  {
-    title: "Claim your ticker",
-    body: "Free sign up with your email address and claim a 2–5 letter ticker. Everyone's listing starts at $10.",
-  },
-  {
-    title: "Back your friends",
-    body: "You get 1,000 play chips. Back the friends you believe in, back out of the ones fumbling. Include your reasoning why you did so.",
-  },
-  {
-    title: "Post the news",
-    body: "When your friend does something newsworthy, post it. If your friends confirm it, the stock moves. If they dispute it, you get an SEC investigation.",
-  },
-];
-
 function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
   if (item.kind === "news") {
     return (
@@ -94,25 +79,6 @@ export function HowItWorks() {
           </li>
         ))}
       </ul>
-
-      <ol className="mt-16 grid gap-6 md:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.title} className="flex gap-4">
-            <Sketch
-              shape="circle"
-              seed={`step-${i}`}
-              fill={theme.green}
-              className="flex size-12 shrink-0 items-center justify-center font-mono text-xl font-bold"
-            >
-              {i + 1}
-            </Sketch>
-            <div>
-              <h3 className="text-2xl">{s.title}</h3>
-              <p className="mt-1 text-lg leading-snug">{s.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
 
       <div className="mx-auto mt-16 max-w-2xl">
         <h3 className="mb-4 text-center text-3xl">What the feed looked like</h3>
