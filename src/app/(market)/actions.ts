@@ -8,6 +8,8 @@ import { z } from "zod";
 import type { FormState } from "@/app/(account)/actions";
 import { aiIsOn } from "@/lib/ai";
 import { CAPTION_MAX, EXCHANGE_COOKIE, JOINING_COOKIE, exchangeNameSchema, inviteCodeSchema, REPORT_REASONS, orderSchema, reportSchema, type Order, type ReportReason } from "@/lib/exchange-rules";
+import { loadPeople } from "@/lib/load-market";
+import type { Person } from "@/lib/market";
 import { allowsReply, sizeUp } from "@/lib/news-desk";
 import { STATEMENT_MAX, newsSchema } from "@/lib/news-rules";
 import { priceRules } from "@/lib/price-rules";
@@ -53,14 +55,17 @@ export async function keepInvite(code: string, goTo: "/signup" | "/login" | "/we
 
 export async function joinExchange(code: string): Promise<FormState> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("join_exchange", { p_code: code });
+  return finishJoining(await supabase.rpc("join_exchange", { p_code: code }));
+}
+
+async function finishJoining({ data, error }: { data: { status: string; id: string } | null; error: { message: string } | null }): Promise<FormState> {
   if (data?.status === "ok") {
     (await cookies()).delete(JOINING_COOKIE);
     return openExchange(data.id, "/home");
   }
   if (data?.status === "full") return { error: `This exchange is full. ${priceRules.maxMembers} people is the limit.` };
   if (data?.status === "too_many") return { error: TOO_MANY };
-  if (data?.status === "not_found") return { error: "This link doesn't work any more. Ask for a new one." };
+  if (data?.status === "not_found") return { error: "This invite doesn't work any more. Ask for a new one." };
   console.error(`[market] join: ${error?.message ?? data?.status}`);
   return { error: OOPS };
 }
@@ -253,6 +258,60 @@ export async function reportNews(news: number, reason: ReportReason): Promise<Fo
   if (data === "ok") return {};
   console.error(`[news] report: ${error?.message ?? data}`);
   return { error: OOPS };
+}
+
+/** Anyone on Mutuals whose ticker starts with this. */
+export async function findPeople(ticker: string): Promise<Person[]> {
+  const q = z.string().max(20).safeParse(ticker);
+  return q.success ? loadPeople(q.data) : [];
+}
+
+const friendRefusals: Record<string, string> = {
+  too_many: "That's a lot of requests for one day. Try again tomorrow.",
+  not_friends: "You two aren't friends any more.",
+  full: `This exchange is full. ${priceRules.maxMembers} people is the limit.`,
+};
+
+async function changeFriends(name: "ask_friend" | "answer_friend" | "remove_friend" | "invite_friend", args: Record<string, unknown>): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) {
+    console.error(`[friends] ${name}: ${error.message}`);
+    return { error: OOPS };
+  }
+  // Even when it's refused, the page is out of date, such as when they just deleted their account.
+  refresh();
+  return friendRefusals[data] ? { error: friendRefusals[data] } : {};
+}
+
+/** Asks someone to be friends. If they'd already asked you, you're friends right away. */
+export async function askFriend(person: string) {
+  return changeFriends("ask_friend", { p_person: person });
+}
+
+export async function answerFriend(person: string, yes: boolean) {
+  return changeFriends("answer_friend", { p_person: person, p_yes: yes });
+}
+
+export async function removeFriend(person: string) {
+  return changeFriends("remove_friend", { p_person: person });
+}
+
+export async function inviteFriend(exchange: string, person: string) {
+  return changeFriends("invite_friend", { p_exchange: exchange, p_person: person });
+}
+
+/** Joins the exchange a friend invited you to, or turns it down. */
+export async function answerInvite(exchange: string, yes: boolean): Promise<FormState> {
+  const supabase = await createClient();
+  const answer = await supabase.rpc("answer_invite", { p_exchange: exchange, p_yes: yes });
+  if (yes) return finishJoining(answer);
+  if (answer.error) {
+    console.error(`[friends] answer invite: ${answer.error.message}`);
+    return { error: OOPS };
+  }
+  refresh();
+  return {};
 }
 
 export async function markNoticesRead(exchange: string) {

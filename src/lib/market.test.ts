@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { avatarFromSeed } from "./avatar";
-import { DAY, ago, bigMoves, changeIn, chips, friendsIn, leaderboard, money, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
+import { DAY, ago, bigMoves, changeIn, chips, friendState, leaderboard, money, peopleIn, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
 
 const ME = "me";
 
@@ -124,17 +124,29 @@ describe("money", () => {
   });
 });
 
-describe("friends", () => {
+describe("people in your exchanges", () => {
   it("lists each person once, with every exchange you share, and never you", () => {
-    const friends = friendsIn(exchanges, ME);
-    expect(friends.map((f) => f.person.name)).toEqual(["Jake", "Maya", "Priya", "Sam", "Theo"]);
-    expect(friends[0].exchanges.map((e) => e.id)).toEqual([group.id, league.id]);
+    const people = peopleIn(exchanges, ME);
+    expect(people.map((f) => f.person.name)).toEqual(["Jake", "Maya", "Priya", "Sam", "Theo"]);
+    expect(people[0].exchanges.map((e) => e.id)).toEqual([group.id, league.id]);
+  });
+});
+
+describe("friends", () => {
+  it("says where you stand with someone", () => {
+    const social = { friends: [stock("ann")], asks: [{ ...stock("ben"), minutesAgo: 1 }], asked: ["cat"], invites: [], invited: [] };
+    expect(["ann", "ben", "cat", "dan"].map((id) => friendState(social, id))).toEqual(["friends", "asks you", "asked", "none"]);
+  });
+  it("can be searched even when you share no exchange, without listing anyone twice", () => {
+    const friends = [stock("zelda"), group.members.find((s) => s.id === "jake")!];
+    expect(searchMarket(exchanges, friends, ME, "zel").people).toMatchObject([{ person: { id: "zelda" }, exchanges: [] }]);
+    expect(searchMarket(exchanges, friends, ME, "jake").people).toHaveLength(1);
   });
 });
 
 describe("search", () => {
   const find = (q: string) => {
-    const r = searchMarket(exchanges, ME, q);
+    const r = searchMarket(exchanges, [], ME, q);
     return [...r.people.map((f) => f.person.ticker), ...r.exchanges.map((e) => e.name)];
   };
   it.each([

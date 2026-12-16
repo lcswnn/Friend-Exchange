@@ -5,11 +5,12 @@ import { textLink } from "@/components/account/AuthCard";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
 import { invitePath } from "@/lib/exchange-rules";
-import { chips, leaderboard, signed } from "@/lib/market";
+import { chips, friendState, leaderboard, signed } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
+import { AddFriend, InviteFriend } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { YourStock } from "./YourStock";
 
@@ -36,10 +37,11 @@ export function ExchangePage() {
 }
 
 function Invite() {
-  const { exchange } = useMarket();
+  const { exchange, social } = useMarket();
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   const room = priceRules.maxMembers - exchange.members.length;
   if (room <= 0) return null;
+  const missing = social.friends.filter((f) => !exchange.members.some((m) => m.id === f.id));
 
   async function copy() {
     const link = window.location.origin + invitePath(exchange.code);
@@ -60,13 +62,30 @@ function Invite() {
           {copied === "failed" && `Copy it from here: ${window.location.origin}${invitePath(exchange.code)}`}
         </p>
       </div>
+      {missing.length > 0 && (
+        <>
+          <p className="mt-6 text-lg">Or invite friends who aren&apos;t here yet.</p>
+          <ul className="mt-1 max-h-72 divide-y divide-ink/15 overflow-y-auto">
+            {missing.map((f) => (
+              <li key={f.id} className="flex items-center gap-3 py-2">
+                <Face person={f} size={40} />
+                <span className="min-w-0 flex-1 truncate text-xl">
+                  {f.name} <span className="font-mono text-sm font-bold">${f.ticker}</span>
+                </span>
+                <InviteFriend person={f} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Sketch>
   );
 }
 
 /** Everyone by net worth. */
 function Leaderboard() {
-  const { exchange, me, view } = useMarket();
+  const { exchange, me, view, social } = useMarket();
+  const strangers = exchange.members.some((s) => s.id !== me && friendState(social, s.id) !== "friends");
   return (
     <section className="mt-12">
       <h2 className="text-3xl">Leaderboard</h2>
@@ -75,8 +94,8 @@ function Leaderboard() {
         {leaderboard(exchange).map((s, i) => {
           const gain = s.netWorth - priceRules.startChips;
           return (
-            <li key={s.id}>
-              <button type="button" onClick={() => view(s.id)} className="group flex w-full cursor-pointer items-center gap-3 rounded py-3 text-left focus-visible:outline-2 focus-visible:outline-ink sm:gap-4">
+            <li key={s.id} className="sm:flex sm:items-center sm:gap-4">
+              <button type="button" onClick={() => view(s.id)} className="group flex w-full min-w-0 cursor-pointer items-center gap-3 rounded py-3 text-left focus-visible:outline-2 focus-visible:outline-ink sm:gap-4">
                 <span className="w-7 shrink-0 text-center font-mono text-xl font-bold">{i + 1}</span>
                 <Face person={s} size={52} />
                 <span className="min-w-0 flex-1">
@@ -92,6 +111,10 @@ function Leaderboard() {
                   <span className={`block text-sm font-bold ${gain >= -0.5 ? "text-green" : "text-red-ink"}`}>{signed(gain)}</span>
                 </span>
               </button>
+              {strangers && (
+                // Lines up with the names on phones, and gets its own column on wider screens.
+                <div className="shrink-0 pl-[6.5rem] not-empty:pb-3 sm:w-32 sm:pl-0 sm:text-right sm:not-empty:pb-0">{s.id !== me && friendState(social, s.id) !== "friends" && <AddFriend person={s} />}</div>
+              )}
             </li>
           );
         })}

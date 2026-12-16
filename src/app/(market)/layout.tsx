@@ -10,7 +10,7 @@ import { MarketProvider } from "@/components/market/MarketProvider";
 import { Logo } from "@/components/sketch/Logo";
 import { getViewer } from "@/lib/account";
 import { EXCHANGE_COOKIE } from "@/lib/exchange-rules";
-import { loadMarket } from "@/lib/load-market";
+import { loadMarket, loadSocial } from "@/lib/load-market";
 import { aiIsOn } from "@/lib/ai";
 import { redirectFor } from "@/lib/routes";
 import { supabaseEnv } from "@/lib/supabase/env";
@@ -32,9 +32,12 @@ export default function MarketLayout({ children }: { children: ReactNode }) {
 }
 
 async function Market({ children }: { children: ReactNode }) {
-  // Both at once, so the page waits for one trip to the database instead of two.
+  // All at once, so the page waits for one trip to the database instead of three.
   const market = loadMarket();
-  market.catch(() => {}); // Only matters if we get as far as using it.
+  const friends = loadSocial();
+  // These only matter if we get as far as using them.
+  market.catch(() => {});
+  friends.catch(() => {});
   const { viewer, account } = await getViewer();
   if (!account) redirect(redirectFor("/home", viewer) ?? "/login");
   if (account.banned) {
@@ -50,17 +53,17 @@ async function Market({ children }: { children: ReactNode }) {
       </Opening>
     );
   }
-  const { me, exchanges } = await market;
+  const [{ me, exchanges }, social] = await Promise.all([market, friends]);
   if (exchanges.length === 0) {
     return (
       <Opening>
-        <StartCard ticker={account.ticker} />
+        <StartCard ticker={account.ticker} social={social} />
       </Opening>
     );
   }
   const last = (await cookies()).get(EXCHANGE_COOKIE)?.value;
   return (
-    <MarketProvider me={me} exchanges={exchanges} opening={exchanges.find((e) => e.id === last)?.id ?? exchanges[0].id} aiOn={aiIsOn()}>
+    <MarketProvider me={me} exchanges={exchanges} social={social} opening={exchanges.find((e) => e.id === last)?.id ?? exchanges[0].id} aiOn={aiIsOn()}>
       <MarketHeader />
       <main className="mx-auto max-w-[88rem] px-4 pt-6 pb-20 sm:px-6">{children}</main>
     </MarketProvider>

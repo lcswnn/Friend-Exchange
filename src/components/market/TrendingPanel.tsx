@@ -7,13 +7,13 @@ import { Change } from "./Change";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
 
-/** Friends with the biggest moves in the past day, up or down. */
+/** People in this exchange with the biggest moves in the past day, up or down. */
 export function TrendingPanel() {
   const { exchange, me, viewing, view } = useMarket();
   const friends = trending(exchange, me);
   return (
     <section>
-      <h2 className="text-3xl">Trending friends</h2>
+      <h2 className="text-3xl">Trending</h2>
       {friends.length === 0 ? (
         <p className="mt-2 text-lg">Nobody else is listed here yet.</p>
       ) : (

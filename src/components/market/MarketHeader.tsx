@@ -12,6 +12,7 @@ import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { Change } from "./Change";
 import { Face } from "./Face";
+import { Requests } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { MoneyChip } from "./MoneyPanel";
 import { Popover } from "./Popover";
@@ -124,18 +125,21 @@ function Tab({ href, label, unread = 0, className }: { href: string; label: stri
 const Ago = ({ minutes }: { minutes: number }) => <span className="whitespace-nowrap">{ago(minutes)}</span>;
 
 function Notices() {
-  const { exchange } = useMarket();
+  const { exchange, social } = useMarket();
   const { notices } = exchange;
   // The database remembers what you've read. This covers the moment before it answers.
   const [read, setRead] = useState<Notice[] | null>(null);
-  const unread = read === notices ? 0 : notices.filter((n) => !n.read).length;
+  const unseen = read === notices ? 0 : notices.filter((n) => !n.read).length;
+  // Requests count until they're answered.
+  const waiting = social.asks.length + social.invites.length;
+  const unread = unseen + waiting;
   return (
     <Popover
       label={unread ? `Notifications, ${unread} new` : "Notifications"}
       seed="notices"
       onOpen={() => {
         setRead(notices);
-        if (unread) void markNoticesRead(exchange.id);
+        if (unseen) void markNoticesRead(exchange.id);
       }}
       button={
         <span className="relative">
@@ -147,51 +151,54 @@ function Notices() {
       }
     >
       {(close) =>
-        notices.length === 0 ? (
-          <p className="px-2 py-1 text-lg">Nothing yet. Street chatter about you will land here.</p>
+        notices.length + waiting === 0 ? (
+          <p className="px-2 py-1 text-lg">Nothing yet. Friend requests and Street chatter about you will land here.</p>
         ) : (
-          <ul className="max-h-[70vh] w-80 max-w-full divide-y divide-ink/15 overflow-y-auto">
-            {notices.map((n) => (
-              <li key={n.key} className="px-2 py-2 text-lg leading-snug">
-                {n.kind === "chatter" ? (
-                  <>
-                    {n.text}
-                    <span className="block">
-                      <Change pct={n.changePct} className="text-base" /> Street chatter, <Ago minutes={n.minutesAgo} />
-                    </span>
-                  </>
-                ) : n.kind === "news" || n.kind === "sec" ? (
-                  <>
-                    {n.kind === "news" ? "Someone posted news about you: " : "Friends called cap on your news, so your own price took a hit: "}
-                    <span className="font-mono text-base font-bold">{n.text}</span>
-                    <span className="block">
-                      <Link href="/feed" onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
-                        {n.kind === "news" ? "See it and reply" : "See it"}
-                      </Link>
-                      , <Ago minutes={n.minutesAgo} />
-                    </span>
-                  </>
-                ) : n.kind === "left" ? (
-                  <>
-                    Someone you were backing left Mutuals. Your shares were cashed out for <span className="font-mono text-base font-bold">{chips(n.chips)}</span> chips.
-                    <span className="block">
-                      <Ago minutes={n.minutesAgo} />
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    Several people backed out of you at once, so we paused trading on your stock for {priceRules.haltHours === 1 ? "an hour" : `${priceRules.haltHours} hours`}. Only you got this notice.
-                    <span className="block">
-                      <Link href={`/exchange#${YOUR_STOCK}`} onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
-                        Freeze or block
-                      </Link>
-                      , <Ago minutes={n.minutesAgo} />
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="max-h-[70vh] w-80 max-w-full overflow-y-auto">
+            <Requests social={social} />
+            <ul className={`divide-y divide-ink/15 ${waiting && notices.length ? "border-t border-ink/15" : ""}`}>
+              {notices.map((n) => (
+                <li key={n.key} className="px-2 py-2 text-lg leading-snug">
+                  {n.kind === "chatter" ? (
+                    <>
+                      {n.text}
+                      <span className="block">
+                        <Change pct={n.changePct} className="text-base" /> Street chatter, <Ago minutes={n.minutesAgo} />
+                      </span>
+                    </>
+                  ) : n.kind === "news" || n.kind === "sec" ? (
+                    <>
+                      {n.kind === "news" ? "Someone posted news about you: " : "Friends called cap on your news, so your own price took a hit: "}
+                      <span className="font-mono text-base font-bold">{n.text}</span>
+                      <span className="block">
+                        <Link href="/feed" onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
+                          {n.kind === "news" ? "See it and reply" : "See it"}
+                        </Link>
+                        , <Ago minutes={n.minutesAgo} />
+                      </span>
+                    </>
+                  ) : n.kind === "left" ? (
+                    <>
+                      Someone you were backing left Mutuals. Your shares were cashed out for <span className="font-mono text-base font-bold">{chips(n.chips)}</span> chips.
+                      <span className="block">
+                        <Ago minutes={n.minutesAgo} />
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      Several people backed out of you at once, so we paused trading on your stock for {priceRules.haltHours === 1 ? "an hour" : `${priceRules.haltHours} hours`}. Only you got this notice.
+                      <span className="block">
+                        <Link href={`/exchange#${YOUR_STOCK}`} onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
+                          Freeze or block
+                        </Link>
+                        , <Ago minutes={n.minutesAgo} />
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )
       }
     </Popover>

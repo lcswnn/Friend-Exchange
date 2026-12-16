@@ -1,32 +1,49 @@
 "use client";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { findPeople } from "@/app/(market)/actions";
 import { Sketch } from "@/components/sketch/Sketch";
-import { searchMarket } from "@/lib/market";
+import { friendState, searchMarket, type Person } from "@/lib/market";
 import { theme } from "@/lib/theme";
 import { Face } from "./Face";
+import { AddFriend, InviteFriend } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { useLeave } from "./useLeave";
 
-/** Finds people you share an exchange with, and exchanges you're in. Nobody else. */
+/** Finds people you know by name, anyone on Mutuals by ticker, and exchanges you're in. */
 export function SearchBox() {
-  const { exchanges, exchange, me, view, openExchange } = useMarket();
+  const { exchanges, exchange, social, me, view, openExchange } = useMarket();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Someone who isn't in your exchanges, so there's no stock to open.
+  const [picked, setPicked] = useState<Person | null>(null);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useLeave(root, open, () => setOpen(false));
 
-  const found = searchMarket(exchanges, me, query);
-  const people = found.people.slice(0, 6).map(({ person, exchanges: shared }) => {
+  const everyone = useEveryone(query);
+  const found = searchMarket(exchanges, social.friends, me, query);
+  const known = found.people.slice(0, 6);
+  const others = (everyone ?? []).filter((p) => !found.people.some((f) => f.person.id === p.id)).map((person) => ({ person, exchanges: [] }));
+  const people = [...known, ...others].map(({ person, exchanges: shared }) => {
+    if (shared.length === 0) {
+      return {
+        key: person.id,
+        face: person,
+        name: person.name,
+        detail: `$${person.ticker}`,
+        elsewhere: friendState(social, person.id) === "friends" ? "friend" : "on Mutuals",
+        pick: () => setPicked(person),
+      };
+    }
     const here = shared.some((e) => e.id === exchange.id);
     return {
       key: person.id,
       face: person,
       name: person.name,
       detail: `$${person.ticker}`,
-      elsewhere: here ? null : shared[0].name,
+      elsewhere: here ? null : `in ${shared[0].name}`,
       pick: () => view(person.id, here ? exchange.id : shared[0].id),
     };
   });
@@ -42,7 +59,10 @@ export function SearchBox() {
   const showing = open && query.trim() !== "";
 
   function choose(i: number) {
-    options[i]?.pick();
+    if (!options[i]) return;
+    options[i].pick();
+    // They open right here, with a button to add them.
+    if (people[i] && !exchanges.some((e) => e.members.some((m) => m.id === people[i].key))) return;
     setQuery("");
     setOpen(false);
     // Puts the phone keyboard away so the page behind it shows.
@@ -52,11 +72,12 @@ export function SearchBox() {
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Escape") {
       if (showing) e.preventDefault();
+      setPicked(null);
       setOpen(false);
-    } else if (showing && options.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    } else if (showing && !picked && options.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       setActive((active + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length);
-    } else if (showing && e.key === "Enter") {
+    } else if (showing && !picked && e.key === "Enter") {
       e.preventDefault();
       choose(active);
     }
@@ -75,7 +96,7 @@ export function SearchBox() {
       {option.face && <Face person={option.face} size={40} />}
       <span className="min-w-0 truncate text-xl">{option.name}</span>
       <span className="font-mono text-sm font-bold">{option.detail}</span>
-      {option.elsewhere && <span className="ml-auto shrink-0 text-base">{option.face ? `in ${option.elsewhere}` : option.elsewhere}</span>}
+      {option.elsewhere && <span className="ml-auto shrink-0 text-base">{option.elsewhere}</span>}
     </li>
   );
 
@@ -95,18 +116,19 @@ export function SearchBox() {
           ref={input}
           type="text"
           role="combobox"
-          aria-label="Search your friends and exchanges"
+          aria-label="Search people and exchanges"
           aria-expanded={showing}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
-          aria-activedescendant={showing && options.length ? `${id}-${active}` : undefined}
-          placeholder="Search friends and exchanges"
+          aria-activedescendant={showing && !picked && options.length ? `${id}-${active}` : undefined}
+          placeholder="Name or $TICKER"
           autoComplete="off"
           spellCheck={false}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
+            setPicked(null);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
@@ -117,9 +139,11 @@ export function SearchBox() {
       {showing && (
         <div className="absolute inset-x-0 top-full z-50 mt-2">
           <Sketch seed="search-results" fill={theme.paper} className="p-3">
-            {options.length === 0 ? (
+            {picked ? (
+              <PersonCard person={picked} />
+            ) : options.length === 0 ? (
               <p role="status" className="px-2 py-1 text-lg wrap-break-word">
-                Nobody in your exchanges matches “{query.trim()}”. You can only find people you share an exchange with.
+                {everyone === null ? "Looking…" : `Nobody found for “${query.trim()}”. To find someone outside your exchanges, type their ticker, like $JAKE.`}
               </p>
             ) : (
               <ul id={`${id}-list`} role="listbox" aria-label="Search results">
@@ -131,4 +155,47 @@ export function SearchBox() {
       )}
     </div>
   );
+}
+
+/** Someone outside your exchanges. Their stock lives in exchanges you can't see, so this is all there is to show. */
+function PersonCard({ person }: { person: Person }) {
+  const { social, exchange } = useMarket();
+  const friends = friendState(social, person.id) === "friends";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-2 py-1">
+      <Face person={person} size={64} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate pb-1 text-2xl leading-tight">{person.name}</p>
+        <p className="font-mono font-bold">${person.ticker}</p>
+      </div>
+      <AddFriend person={person} />
+      {friends && (
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 text-lg">
+          <span className="min-w-0 wrap-break-word">Not in {exchange.name}.</span>
+          <InviteFriend person={person} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Anyone on Mutuals whose ticker starts with what's typed, asked for once typing pauses. Null while we wait. */
+function useEveryone(query: string): Person[] | null {
+  const ticker = query.trim().replace(/^\$/, "").toUpperCase();
+  const [answer, setAnswer] = useState<{ ticker: string; people: Person[] }>({ ticker: "", people: [] });
+  const asking = /^[A-Z]{2,5}$/.test(ticker);
+  useEffect(() => {
+    if (!asking) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const people = await findPeople(ticker).catch(() => []);
+      if (!stale) setAnswer({ ticker, people });
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [ticker, asking]);
+  if (!asking) return [];
+  return answer.ticker === ticker ? answer.people : null;
 }

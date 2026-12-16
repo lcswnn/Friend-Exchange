@@ -38,6 +38,7 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 13. `supabase/migrations/20261216000010_two_caps.sql` (it takes 2 caps to undo news)
 14. `supabase/migrations/20261216000011_text_checks.sql` (the AI check on names, tickers, exchange names, and trade reasons)
 15. `supabase/migrations/20261216000012_delete_account.sql` (people can delete their own account)
+16. `supabase/migrations/20261216000013_friends.sql` (friends, finding anyone by ticker, and inviting a friend to an exchange)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 

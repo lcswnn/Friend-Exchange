@@ -33,8 +33,8 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
-| Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
-| Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
+| Dashboard             | The first page after signing in (`/home`): search on top, trending people on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
+| Search and friends    | People ask to be friends, and the other person accepts. "Add friend" is on everyone in your exchanges, and on anyone you find in search. Search finds everyone on Mutuals by ticker, and people in your exchanges, friends, and your exchanges by name. Your friends list is on `/profile`, which only you can see. Friends can be invited to an exchange in one tap |
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it. Delete your account (see Safety and tone) |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
 | AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by structured outputs and re-checked with Zod |
@@ -260,6 +260,8 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 
 - Exchanges are invite-only, with a member cap (starting value: 20).
 - No public exchanges, no global leaderboard of people, and no trading strangers.
+- **Search and friends.** Anyone with an account can find anyone else by ticker, but outside a shared exchange they see only the avatar, name, and ticker. Nothing about prices, activity, or which exchanges someone is in. Being friends doesn't change that.
+- **Requests.** You can ask 30 people a day (starting value) to be friends. If someone says no, you're not told, and you can't ask them again. They can still ask you. The same goes for exchange invites. Either friend can end it at any time.
 - Signed-out visitors with the link see only a teaser: the exchange name, members' avatars, tickers, and prices. They never see the feed, captions, or news.
 - Profile pages live inside an exchange (`/x/[exchange]/[ticker]`) and show only that exchange's activity. There is no global profile page, so nothing from one group chat leaks into another. `/profile` is your own page and only you can open it.
 
@@ -311,6 +313,8 @@ See CLAUDE.md for the full stack and visual tooling.
 | notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
 | news      | Poster, stock, raw text, AI output, tier, direction, status, expires_at, time |
 | votes     | Member × news item: confirm or cap |
+| friendships | Two accounts, who asked, and waiting, friends, or declined |
+| exchange_invites | A friend invited to an exchange: who, by whom, and whether they declined |
 | blocks    | Stock owner × member blocked from trading it |
 | reports   | Reporter, target (caption, news, ticker), reason, status |
 | ai_days   | How many posts and replies, and how many short texts, the AI read each day, per person and for the whole site |

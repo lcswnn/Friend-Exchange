@@ -1,6 +1,6 @@
 import "server-only";
 import { avatarFromSeed, avatarSchema } from "./avatar";
-import { bigMoves, lastEvent, type Exchange, type FeedItem, type Stock } from "./market";
+import { bigMoves, lastEvent, type Person, type Social, type Exchange, type FeedItem, type Stock } from "./market";
 import type { NewsState } from "./news-rules";
 import { createClient } from "./supabase/server";
 import type { Teaser } from "./teaser";
@@ -34,6 +34,40 @@ export async function loadMarket(): Promise<{ me: string; exchanges: Exchange[] 
   const { data, error } = await supabase.rpc("my_market").returns<{ me: string; exchanges: ExchangeRow[] }>();
   if (error || !data || !("exchanges" in data)) throw new Error(`Couldn't load the market: ${error?.message}`);
   return { me: data.me, exchanges: data.exchanges.map(readExchange) };
+}
+
+type PersonRow = Omit<Person, "avatar"> & { avatar: unknown };
+type SocialRow = {
+  friends: PersonRow[]; asks: (PersonRow & { minutes_ago: number })[]; asked: string[];
+  invites: { exchange: string; name: string; people: number; from: PersonRow; minutes_ago: number }[]; invited: Social["invited"];
+};
+
+const readPerson = ({ id, name, ticker, avatar }: PersonRow): Person => ({ id, name, ticker, avatar: avatarSchema.safeParse(avatar).data ?? avatarFromSeed(ticker) });
+
+/** Your friends and requests. The market works without them, so if they don't load, the page still does. */
+export async function loadSocial(): Promise<Social> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_friends");
+  if (error || !data) {
+    console.error(`[friends] load: ${error?.message}`);
+    return { friends: [], asks: [], asked: [], invites: [], invited: [] };
+  }
+  const row = data as SocialRow;
+  return {
+    friends: row.friends.map(readPerson),
+    asks: row.asks.map((a) => ({ ...readPerson(a), minutesAgo: a.minutes_ago })),
+    asked: row.asked,
+    invites: row.invites.map(({ minutes_ago, from, ...i }) => ({ ...i, from: readPerson(from), minutesAgo: minutes_ago })),
+    invited: row.invited,
+  };
+}
+
+/** Anyone on Mutuals whose ticker starts with this. */
+export async function loadPeople(ticker: string): Promise<Person[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("find_people", { p_ticker: ticker });
+  if (error) console.error(`[friends] search: ${error.message}`);
+  return ((data ?? []) as PersonRow[]).map(readPerson);
 }
 
 function readExchange(row: ExchangeRow): Exchange {

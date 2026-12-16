@@ -184,31 +184,54 @@ export function money(exchange: Exchange) {
   return { backing, invested, netWorth, allTime: netWorth - priceRules.startChips };
 }
 
-export type Friend = { person: Stock; exchanges: Exchange[] };
+/** All that's shown of someone who isn't in an exchange with you. */
+export type Person = Pick<Stock, "id" | "name" | "ticker" | "avatar">;
+
+/** Your friends, and what's waiting on an answer. Only you can see this. */
+export type Social = {
+  friends: Person[];
+  /** People who asked to be your friend. */
+  asks: (Person & { minutesAgo: number })[];
+  /** Ids of people you've asked. A no looks the same as no answer yet. */
+  asked: string[];
+  invites: { exchange: string; name: string; people: number; from: Person; minutesAgo: number }[];
+  /** Friends already invited to one of your exchanges. */
+  invited: { exchange: string; person: string }[];
+};
+
+export function friendState(social: Social, id: string): "friends" | "asked" | "asks you" | "none" {
+  if (social.friends.some((p) => p.id === id)) return "friends";
+  if (social.asks.some((p) => p.id === id)) return "asks you";
+  return social.asked.includes(id) ? "asked" : "none";
+}
+
+export type Found = { person: Person; /** The exchanges you share. */ exchanges: Exchange[] };
 
 /** Everyone you share an exchange with, once each, by name. */
-export function friendsIn(exchanges: Exchange[], me: string): Friend[] {
-  const found = new Map<string, Friend>();
+export function peopleIn(exchanges: Exchange[], me: string): Found[] {
+  const found = new Map<string, Found>();
   for (const exchange of exchanges)
     for (const person of exchange.members) {
       if (person.id === me) continue;
-      const friend = found.get(person.id);
-      if (friend) friend.exchanges.push(exchange);
+      const known = found.get(person.id);
+      if (known) known.exchanges.push(exchange);
       else found.set(person.id, { person, exchanges: [exchange] });
     }
   return [...found.values()].sort((a, b) => a.person.name.localeCompare(b.person.name));
 }
 
-export type SearchResults = { people: Friend[]; exchanges: Exchange[] };
+export type SearchResults = { people: Found[]; exchanges: Exchange[] };
 
-/** Finds only people you share an exchange with and exchanges you're in. Matches the start of any word, or of a ticker. */
-export function searchMarket(exchanges: Exchange[], me: string, query: string): SearchResults {
+/** Searches what this page already knows: people you share an exchange with, friends, and your exchanges. Matches the start of any word, or of a ticker. */
+export function searchMarket(exchanges: Exchange[], friends: Person[], me: string, query: string): SearchResults {
   const q = query.trim().toLowerCase();
   const ticker = q.replace(/^\$/, "");
   if (!ticker) return { people: [], exchanges: [] };
   const named = (name: string) => name.toLowerCase().startsWith(q) || name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+  const here = peopleIn(exchanges, me);
+  const elsewhere = friends.filter((f) => !here.some((h) => h.person.id === f.id)).map((person) => ({ person, exchanges: [] }));
   return {
-    people: friendsIn(exchanges, me).filter(({ person }) => named(person.name) || person.ticker.toLowerCase().startsWith(ticker)),
+    people: [...here, ...elsewhere].filter(({ person }) => named(person.name) || person.ticker.toLowerCase().startsWith(ticker)),
     exchanges: exchanges.filter((e) => named(e.name)),
   };
 }

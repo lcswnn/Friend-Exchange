@@ -4,6 +4,7 @@ import { dayChange, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
+import { AddFriend } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { Report } from "./Report";
 import { ChartWithRanges } from "./StockChart";
@@ -27,7 +28,10 @@ export function StockPanel() {
           <Face person={viewing} size={88} />
           <div className="min-w-0">
             <h1 className="text-4xl leading-tight wrap-break-word">{viewing.name}</h1>
-            <p className="font-mono text-xl font-bold">${viewing.ticker}</p>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="font-mono text-xl font-bold">${viewing.ticker}</span>
+              {viewing.id !== me && <AddFriend key={viewing.id} person={viewing} />}
+            </p>
           </div>
         </div>
         {viewing.listed && <Price stock={viewing} />}

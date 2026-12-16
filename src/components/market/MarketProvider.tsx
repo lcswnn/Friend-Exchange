@@ -4,12 +4,13 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { markFeedRead } from "@/app/(market)/actions";
 import { EXCHANGE_COOKIE } from "@/lib/exchange-rules";
 import { FIRST_WAIT_MS, nextWait, spread } from "@/lib/live";
-import { unreadIn, type Exchange, type Stock } from "@/lib/market";
+import { unreadIn, type Exchange, type Social, type Stock } from "@/lib/market";
 
 type Market = {
   /** Your account id. */
   me: string;
   exchanges: Exchange[];
+  social: Social;
   /** The one exchange on screen. Prices and chips are never mixed between exchanges. */
   exchange: Exchange;
   /** Your own stock in that exchange. */
@@ -33,10 +34,10 @@ export function useMarket(): Market {
   return market;
 }
 
-type Props = { me: string; exchanges: Exchange[]; /** The exchange to show first. */ opening: string; aiOn: boolean; children: ReactNode };
+type Props = { me: string; exchanges: Exchange[]; social: Social; /** The exchange to show first. */ opening: string; aiOn: boolean; children: ReactNode };
 
 /** Holds what you're looking at, shared by every page in the signed-in part of the site. */
-export function MarketProvider({ me, exchanges, opening, aiOn, children }: Props) {
+export function MarketProvider({ me, exchanges, social, opening, aiOn, children }: Props) {
   const router = useRouter();
   const path = usePathname();
   const [exchangeId, setExchangeId] = useState(opening);
@@ -71,6 +72,7 @@ export function MarketProvider({ me, exchanges, opening, aiOn, children }: Props
   const market: Market = {
     me,
     exchanges,
+    social,
     exchange,
     mine,
     viewing: find(personId) ?? mine,

@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { Sketch } from "@/components/sketch/Sketch";
-import { friendsIn } from "@/lib/market";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { Time, WithTickers } from "./FeedPanel";
+import { FriendsList } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { MoneyStats } from "./MoneyPanel";
 import { ChartWithRanges } from "./StockChart";
@@ -39,7 +39,7 @@ export function Profile() {
           <MoneyStats />
         </section>
       </div>
-      <Friends />
+      <FriendsList />
     </div>
   );
 }
@@ -70,42 +70,6 @@ function RecentTrades() {
               </li>
             );
           })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** Everyone you share an exchange with. */
-function Friends() {
-  const { exchanges, exchange, me, view } = useMarket();
-  const friends = friendsIn(exchanges, me);
-  return (
-    <section className="mt-12">
-      <h2 className="text-3xl">
-        Friends <span className="font-mono text-xl">{friends.length}</span>
-      </h2>
-      <p className="text-lg">Everyone you share an exchange with.</p>
-      {friends.length > 0 && (
-        <ul className="mt-3 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-          {friends.map(({ person, exchanges: shared }) => (
-            <li key={person.id} className="border-b border-ink/15">
-              <button
-                type="button"
-                onClick={() => view(person.id, shared.some((e) => e.id === exchange.id) ? exchange.id : shared[0].id)}
-                className="group flex w-full cursor-pointer items-center gap-3 rounded py-3 text-left focus-visible:outline-2 focus-visible:outline-ink"
-              >
-                <Face person={person} size={56} />
-                <span className="min-w-0">
-                  <span className="flex items-baseline gap-2">
-                    <span className="truncate text-xl underline-offset-4 group-hover:underline">{person.name}</span>
-                    <span className="font-mono text-sm font-bold">${person.ticker}</span>
-                  </span>
-                  <span className="block truncate pb-1 -mb-1 text-base leading-tight">{shared.map((e) => e.name).join(", ")}</span>
-                </span>
-              </button>
-            </li>
-          ))}
         </ul>
       )}
     </section>
