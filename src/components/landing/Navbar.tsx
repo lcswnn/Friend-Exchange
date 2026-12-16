@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { HoverHighlight } from "@/components/sketch/HoverHighlight";
+import { Logo } from "@/components/sketch/Logo";
 import { Sketch } from "@/components/sketch/Sketch";
 import { SketchButton } from "@/components/sketch/SketchButton";
 
@@ -23,7 +24,7 @@ export function Navbar() {
     >
       <nav className="flex items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6 lg:gap-10" aria-label="Main">
         <Link href="/" className="shrink-0 text-3xl leading-none lg:text-4xl">
-          <span className="logo">Mutuals</span>
+          <Logo />
         </Link>
         <ul className="hidden items-center gap-3 md:flex lg:gap-6">
           {tabs.map((t) => (

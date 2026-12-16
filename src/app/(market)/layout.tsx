@@ -7,6 +7,7 @@ import { AuthCard, textLink } from "@/components/account/AuthCard";
 import { StartCard } from "@/components/account/StartCard";
 import { MarketHeader } from "@/components/market/MarketHeader";
 import { MarketProvider } from "@/components/market/MarketProvider";
+import { Logo } from "@/components/sketch/Logo";
 import { getViewer } from "@/lib/account";
 import { EXCHANGE_COOKIE } from "@/lib/exchange-rules";
 import { loadMarket } from "@/lib/load-market";
@@ -70,7 +71,7 @@ function Opening({ children }: { children?: ReactNode }) {
   return (
     <div className="px-4 py-3 sm:px-6">
       <Link href="/home" className="text-3xl leading-none">
-        <span className="logo">Mutuals</span>
+        <Logo />
       </Link>
       <div className="mt-8 flex justify-center">{children}</div>
     </div>

@@ -1,5 +1,6 @@
 import type { PathInfo } from "roughjs/bin/core";
 import { AVATAR_FRAME, avatarPicture } from "@/components/AvatarPortrait";
+import { LOGO, logoStreak } from "@/components/sketch/logo-streak";
 import { roughPath, sketchPaths } from "@/components/sketch/rough";
 import type { Stock } from "@/lib/market";
 import { fitText } from "@/lib/share-card";
@@ -38,9 +39,7 @@ export async function drawChatterCard(person: Pick<Stock, "ticker" | "avatar">, 
   ctx.font = `50px ${hand}`;
   paint(ctx, sketchPaths("highlight", ctx.measureText("Street chatter").width + 28, 76, "chatter-card-tag", { fill: theme.green, roughness: 3 }), EDGE - 10, 72);
   write("Street chatter", EDGE + 4, 126, `50px ${hand}`);
-  ctx.textAlign = "right";
-  write("Mutuals", SIZE - EDGE, 126, `58px ${hand}`, theme.green);
-  ctx.textAlign = "left";
+  drawLogo(ctx, hand);
 
   // The face, cut along its drawn circle
   const across = 310;
@@ -92,5 +91,24 @@ function paint(ctx: CanvasRenderingContext2D, paths: PathInfo[], x: number, y: n
       ctx.stroke(path);
     }
   }
+  ctx.restore();
+}
+
+/** The same logo as the site's (components/sketch/Logo.tsx), in the top right corner. */
+function drawLogo(ctx: CanvasRenderingContext2D, hand: string) {
+  const size = 58;
+  ctx.save();
+  ctx.font = `700 ${size}px ${hand}`;
+  const word = ctx.measureText("Mutuals").width;
+  const width = word + size * 0.4;
+  ctx.translate(SIZE - EDGE - width, 78);
+  ctx.save();
+  ctx.scale(width / LOGO.width, size / LOGO.height);
+  paint(ctx, logoStreak, 0, -LOGO.top);
+  ctx.restore();
+  ctx.fillStyle = ctx.strokeStyle = theme.ink;
+  ctx.lineWidth = size * 0.018;
+  ctx.fillText("Mutuals", size * 0.2, 48);
+  ctx.strokeText("Mutuals", size * 0.2, 48);
   ctx.restore();
 }
