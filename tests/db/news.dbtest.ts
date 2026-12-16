@@ -281,14 +281,43 @@ describe("confirming", () => {
 describe("calling cap", () => {
   it("undoes the news and fines the poster", async () => {
     const g = await group(5);
-    const [a, b, c] = g.people;
+    const [a, b, c, d] = g.people;
     const id = await post(g, a, b);
-    expect(await vote(c, id, "cap")).toBe("reversed");
+    await vote(c, id, "cap");
+    expect(await vote(d, id, "cap")).toBe("reversed");
     expect(await price(g, b)).toBeCloseTo(10, 6);
     expect(await price(g, a)).toBeCloseTo(9.7, 6);
-    expect((await newsFor(g, c))[0]).toMatchObject({ state: "reversed", open: false, caps: 1, move: 0 });
+    expect((await newsFor(g, c))[0]).toMatchObject({ state: "reversed", open: false, caps: 2, move: 0 });
     expect((await g.look(a)).notices).toMatchObject([{ kind: "sec", text: "JAKE SHIPS HALF MARATHON" }]);
     expect(await vote(g.people[3], id)).toBe("closed");
+  });
+
+  it("takes more than 1 person", async () => {
+    const g = await group(5);
+    const [a, b, c, d, e] = g.people;
+    const id = await post(g, a, b);
+    expect(await vote(c, id, "cap")).toBe("ok");
+    expect(await vote(c, id, "cap")).toBe("ok");
+    expect(await price(g, b)).toBeCloseTo(10.25, 6);
+    expect(await price(g, a)).toBeCloseTo(10, 6);
+    expect((await newsFor(g, c))[0]).toMatchObject({ state: "rumor", open: true, caps: 1, needed: 2 });
+    // One cap doesn't stop two others from confirming it.
+    await vote(d, id);
+    expect(await vote(e, id)).toBe("confirmed");
+  });
+
+  it("takes 1 when only 1 or 2 people could vote", async () => {
+    const g = await group(4);
+    const [a, b, c] = g.people;
+    expect(await vote(c, await post(g, a, b), "cap")).toBe("reversed");
+  });
+
+  it("counts right when two people tap at the same moment", async () => {
+    const g = await group(5);
+    const [a, b, c, d] = g.people;
+    const id = await post(g, a, b);
+    expect((await Promise.all([vote(c, id, "cap"), vote(d, id, "cap")])).sort()).toEqual(["ok", "reversed"]);
+    expect(await price(g, a)).toBeCloseTo(9.7, 6);
   });
 
   it("needs more caps than confirms, even after it was confirmed", async () => {
@@ -315,7 +344,7 @@ describe("calling cap", () => {
   });
 
   it("hits your own stock once if you posted about yourself", async () => {
-    const g = await group(4);
+    const g = await group(3);
     const [a, b] = g.people;
     await vote(b, await post(g, a, a), "cap");
     expect(await price(g, a)).toBeCloseTo(9.7, 6);

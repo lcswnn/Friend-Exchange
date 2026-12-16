@@ -34,7 +34,7 @@ export const priceRules = {
   rumor: 0.25,
   /** How long friends have to confirm news or call cap. */
   newsHours: 24,
-  /** How many confirms it takes. Just 1 when only 1 or 2 people could vote. */
+  /** How many confirms it takes, and the fewest caps that undo it. Just 1 when only 1 or 2 people could vote. */
   newsConfirms: 2,
   /** How much news one person can post in a day: about themselves, about friends, and counting what the AI turned down. */
   pressADay: 2,

@@ -41,8 +41,18 @@ export function readVerdict(raw: unknown, ticker: string): Verdict {
 /** rumor: good news that isn't confirmed. waiting: bad news that isn't confirmed yet. expired: bad news nobody confirmed in time. */
 export type NewsState = "rumor" | "waiting" | "confirmed" | "reversed" | "expired";
 
+type Standing = { state: NewsState; open: boolean; confirms: number; caps: number; /** Confirms it takes to count in full, and the fewest caps that undo it. */ needed: number };
+
 /** Where a piece of news stands, in plain words. */
-export function newsStatus({ state, open, confirms, needed }: { state: NewsState; open: boolean; confirms: number; needed: number }): string {
+export function newsStatus(news: Standing): string {
+  const { open, confirms, caps, needed } = news;
+  if (!open || caps === 0) return standing(news);
+  // Caps also have to outnumber the confirms.
+  const left = Math.max(1, needed - caps, confirms + 1 - caps);
+  return `${standing(news)} ${left === 1 ? "1 more cap undoes it" : `${left} more caps undo it`}.`;
+}
+
+function standing({ state, open, confirms, needed }: Standing): string {
   if (state === "reversed") return "Called cap, so it was undone.";
   if (state === "confirmed") return `Confirmed by ${confirms === 1 ? "1 friend" : `${confirms} friends`}.`;
   if (state === "expired") return "Never confirmed, so nothing moved.";

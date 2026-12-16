@@ -208,7 +208,7 @@ Good news moves a little as a rumor right away. Bad news moves nothing until 2 f
 ### Disputes
 
 - Any member can tap cap on a news item.
-- If at any point more members cap than confirm, the news is reversed right away and its effect on price is undone.
+- News is reversed right away, and its effect on price undone, once at least 2 members cap it and more cap than confirm. In tiny groups (1–2 eligible voters), 1 cap is enough. One person can't undo news alone in a bigger group.
 - The poster gets an "SEC investigation": a fine of −3% on their own fundamentals (the Solid-tier down move, counted toward their −10% daily news cap) and a badge in the feed.
 - The subject of the news can post a short statement under it.
 

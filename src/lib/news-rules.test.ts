@@ -25,11 +25,18 @@ describe("reading the AI's answer", () => {
 });
 
 describe("where news stands, in plain words", () => {
-  const item = { state: "rumor", open: true, confirms: 0, needed: 2 } as const;
+  const item = { state: "rumor", open: true, confirms: 0, caps: 0, needed: 2 } as const;
   it("says how many more confirms it takes", () => {
     expect(newsStatus(item)).toBe("Rumor. It counts in full once 2 more friends confirm.");
     expect(newsStatus({ ...item, confirms: 1 })).toBe("Rumor. It counts in full once 1 more friend confirms.");
     expect(newsStatus({ ...item, state: "waiting" })).toBe("Unconfirmed. The price won't move until 2 more friends confirm.");
+  });
+  it("says how many more caps would undo it, once someone has called cap", () => {
+    expect(newsStatus({ ...item, caps: 1 })).toBe("Rumor. It counts in full once 2 more friends confirm. 1 more cap undoes it.");
+    expect(newsStatus({ ...item, state: "waiting", caps: 1, confirms: 1 })).toBe("Unconfirmed. The price won't move until 1 more friend confirms. 1 more cap undoes it.");
+    expect(newsStatus({ ...item, state: "confirmed", confirms: 2, caps: 1 })).toBe("Confirmed by 2 friends. 2 more caps undo it.");
+    expect(newsStatus({ ...item, state: "confirmed", confirms: 2, caps: 1, open: false })).toBe("Confirmed by 2 friends.");
+    expect(newsStatus({ ...item, caps: 1, open: false })).toBe("Never confirmed, so it stays a rumor.");
   });
   it("says how it ended", () => {
     expect(newsStatus({ ...item, open: false })).toBe("Never confirmed, so it stays a rumor.");

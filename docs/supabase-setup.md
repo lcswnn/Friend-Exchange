@@ -35,6 +35,7 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 10. `supabase/migrations/20261216000007_news.sql` (news, votes, and replies)
 11. `supabase/migrations/20261216000008_busy_days.sql` (daily AI limits, and a lighter load when it's busy)
 12. `supabase/migrations/20261216000009_link_preview.sql` (the day's top mover on an invite link's preview picture)
+13. `supabase/migrations/20261216000010_two_caps.sql` (it takes 2 caps to undo news)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
