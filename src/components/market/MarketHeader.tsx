@@ -7,7 +7,7 @@ import { markNoticesRead } from "@/app/(market)/actions";
 import { HoverHighlight } from "@/components/sketch/HoverHighlight";
 import { Logo } from "@/components/sketch/Logo";
 import { Sketch } from "@/components/sketch/Sketch";
-import { ago, dayChange, priceOf, type Notice } from "@/lib/market";
+import { ago, chips, dayChange, priceOf, type Notice } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { Change } from "./Change";
@@ -169,6 +169,13 @@ function Notices() {
                         {n.kind === "news" ? "See it and reply" : "See it"}
                       </Link>
                       , <Ago minutes={n.minutesAgo} />
+                    </span>
+                  </>
+                ) : n.kind === "left" ? (
+                  <>
+                    Someone you were backing left Mutuals. Your shares were cashed out for <span className="font-mono text-base font-bold">{chips(n.chips)}</span> chips.
+                    <span className="block">
+                      <Ago minutes={n.minutesAgo} />
                     </span>
                   </>
                 ) : (

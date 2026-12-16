@@ -20,7 +20,7 @@ type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "delisted" }
 );
 /** Chatter notices from before there were other kinds don't say what they are. */
-type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "news" | "sec"; text: string });
+type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; text: string });
 type ExchangeRow = {
   id: string; name: string; code: string; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
@@ -47,6 +47,7 @@ function readExchange(row: ExchangeRow): Exchange {
     notices: row.notices.map((n) => {
       const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
       if (n.kind === "pile_on") return { ...notice, kind: n.kind };
+      if (n.kind === "left") return { ...notice, kind: n.kind, chips: n.chips };
       return n.kind ? { ...notice, kind: n.kind, text: n.text } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
     }),
     blocked: row.blocked,

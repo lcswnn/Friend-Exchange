@@ -51,6 +51,18 @@ update public.accounts set banned = false where ticker = 'JAKE';
 
 They come back with their chips but off the exchange, and can list themselves again from the Exchanges tab.
 
+## Delete someone's account for them
+
+People do this themselves in Settings. Use this if someone asks you because they can't, such as a banned person or someone locked out of their email. It can't be undone, and deleting a banned person also wipes the ban. Make sure the request really came from them.
+
+```sql
+select private.erase_account((select id from public.accounts where ticker = 'JAKE'));
+```
+
+Don't delete people on Supabase's **Users** page. That wipes their friends' shares in them without paying anyone back.
+
+Deleting an account also deletes the reports about that person.
+
 ## What a ban doesn't stop
 
 A banned person can sign up again with another email, and rejoin if they still have the invite link. To shut an old link, give the exchange a new one. Everyone copies the new link from the Exchanges tab:

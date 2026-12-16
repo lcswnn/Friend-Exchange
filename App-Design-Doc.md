@@ -35,7 +35,7 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
 | Dashboard             | The first page after signing in (`/home`): search on top, trending friends on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
 | Search and friends    | A friend is anyone you share an exchange with; there are no friend requests. Search finds only friends and exchanges you're in. Your friends list is on `/profile`, which only you can see |
-| Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it |
+| Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it. Delete your account (see Safety and tone) |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
 | AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by structured outputs and re-checked with Zod |
 | Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
@@ -223,6 +223,7 @@ The game should feel like friends hyping and roasting each other, never like a p
 
 - **Self-listing only.** Nobody can put someone else up for trade.
 - **Delist anytime.** One tap removes your stock. Holders are cashed out at what all the shares would sell for together, split by how many each holds. (Paying the current price for every share would create chips from nothing.) You keep your chips, can still trade, and can list again.
+- **Delete your account.** In Settings, after typing your ticker. Holders are cashed out first, as in a delist, and get a notice that doesn't name you. Your own shares are sold at the normal price. Your login, stocks, trades, news, and votes are then erased everywhere, but what your news did to other people's prices stays. Your ticker is held for 30 days. An exchange with nobody else in it goes too. Someone who's banned can't delete their account themselves, because that would wipe the ban.
 - **Hide captions.** A ticker owner can hide trade captions on their own stock.
 - **Bad news needs confirmation.** Negative news about someone moves nothing until 2 friends confirm it (1 in tiny groups; see Verification).
 - **Right of reply.** The subject of news can post a short statement under it.

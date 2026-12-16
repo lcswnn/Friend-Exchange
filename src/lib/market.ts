@@ -58,8 +58,8 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "delisted" }
 );
 
-/** Something in the bell, always about you: Street chatter, several people backing out of you at once, news a friend posted, or a fine for news that was called cap. */
-export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" } | { kind: "news" | "sec"; /** The headline. */ text: string });
+/** Something in the bell, always about you: Street chatter, several people backing out of you at once, news a friend posted, a fine for news that was called cap, or what you got back when someone you were backing deleted their account. */
+export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; /** The headline. */ text: string });
 
 /** Everything one member sees in one exchange. */
 export type Exchange = {

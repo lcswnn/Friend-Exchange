@@ -54,7 +54,7 @@ async function Market({ children }: { children: ReactNode }) {
   if (exchanges.length === 0) {
     return (
       <Opening>
-        <StartCard />
+        <StartCard ticker={account.ticker} />
       </Opening>
     );
   }

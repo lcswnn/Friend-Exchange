@@ -7,8 +7,9 @@ import { z } from "zod";
 import { findViewer } from "@/lib/account";
 import { TICKER_WAIT_DAYS, codeSchema, emailSchema, nameSchema, passwordSchema, tickerSchema } from "@/lib/account-rules";
 import { avatarSchema } from "@/lib/avatar";
-import { JOINING_COOKIE, invitePath } from "@/lib/exchange-rules";
+import { EXCHANGE_COOKIE, JOINING_COOKIE, invitePath } from "@/lib/exchange-rules";
 import { pendingEmail, type PendingFor } from "@/lib/pending-email";
+import { READY_COOKIE } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { checkAccount } from "@/lib/text-check";
 
@@ -174,6 +175,24 @@ export async function logOut() {
   redirect("/");
 }
 
+/** Deletes the account of whoever is asking, for good. */
+export async function deleteAccount(raw: string): Promise<FormState> {
+  const ticker = tickerSchema.safeParse(raw);
+  if (!ticker.success) return refusals.wrong_ticker;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_account", { p_ticker: ticker.data });
+  if (data === "ok") {
+    await supabase.auth.signOut({ scope: "local" });
+    const jar = await cookies();
+    for (const name of [READY_COOKIE, EXCHANGE_COOKIE, JOINING_COOKIE]) jar.delete(name);
+    redirect("/");
+  }
+  if (data === "no_account") redirect("/home");
+  if (!error && refusals[data]) return refusals[data];
+  console.error(`[account] delete: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
 export type TickerStatus = "available" | "taken" | "blocked" | "invalid" | "unknown";
 
 export async function checkTicker(raw: string): Promise<TickerStatus> {
@@ -190,6 +209,7 @@ const refusals: Record<string, FormState> = {
   taken: { fields: { ticker: "Someone just took that one. Try another." } },
   blocked_ticker: { fields: { ticker: "That ticker's off the exchange. Try another." } },
   invalid_ticker: { fields: { ticker: "Tickers are 2 to 5 letters, A to Z." } },
+  wrong_ticker: { fields: { ticker: "That's not your ticker." } },
   blocked_name: { fields: { name: "That name's off the exchange. Try another." } },
   invalid_name: { fields: { name: "That name won't work. Try another." } },
 };
@@ -209,7 +229,11 @@ export async function claimAccount(raw: { name: string; ticker: string; avatar: 
   }
   const { data, error } = await supabase.rpc("claim_account", { p_name: name, p_ticker: ticker, p_avatar: avatar });
   if (data === "ok" || data === "already_claimed") redirect(await firstPage());
-  if (data === "not_verified") redirect("/login");
+  if (data === "not_verified") {
+    // Their login is gone, such as when they deleted their account on another device. Without this they'd be sent back here.
+    await supabase.auth.signOut({ scope: "local" });
+    redirect("/login");
+  }
   if (!error && refusals[data]) return refusals[data];
   console.error(`[account] claim: ${error?.message ?? data}`);
   return { error: OOPS };
