@@ -11,15 +11,10 @@ export function Hero() {
         FRIENDS <br />
         ARE GOING <br className="sm:hidden" />
         <span className="relative isolate inline-block sm:ml-[0.08em]">
-          <Sketch
-            as="span"
-            aria-hidden
-            shape="highlight"
-            seed="hero-highlight"
-            fill={theme.green}
-            roughness={2}
-            className="marker-swipe absolute inset-0 -z-10"
-          />
+          {/* Wider than the word, like HoverHighlight: Safari only paints inside the animated box, and the streak's rough ends run past the word. */}
+          <span aria-hidden className="marker-swipe pointer-events-none absolute inset-y-0 -inset-x-[0.25em] -z-10">
+            <Sketch as="span" shape="highlight" seed="hero-highlight" fill={theme.green} roughness={2} className="absolute inset-y-0 inset-x-[0.25em]" />
+          </span>
           PUBLIC
         </span>
       </h1>

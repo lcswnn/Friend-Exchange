@@ -110,10 +110,10 @@ input:autofill {
 /* The green marker swipes across the headline once, when the page loads. */
 @keyframes marker-swipe {
   from {
-    clip-path: inset(-10% 110% -10% -10%);
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    clip-path: inset(-10%);
+    clip-path: inset(0);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
