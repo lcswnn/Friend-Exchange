@@ -15,13 +15,14 @@ const FIRST_ORDER = 5;
 
 const sharesText = (n: number) => (n === 1 ? "1 share" : `${n.toLocaleString("en-US")} shares`);
 
-/** Back someone, or back out: pick a number of shares, see the chips, press the button. */
+/** Back someone, or back out: pick a number of shares, see the chips, press the button. On your own stock you can only back out. */
 export function TradePanel({ stock }: { stock: Stock }) {
   const { exchange, me } = useMarket();
   const held = exchange.holdings.find((h) => h.id === stock.id)?.shares ?? 0;
+  const own = stock.id === me;
   const [wanted, setWanted] = useState<Order["side"]>("back");
-  const side = held ? wanted : "back";
-  const [typed, setTyped] = useState(String(FIRST_ORDER));
+  const side = own ? "out" : held ? wanted : "back";
+  const [typed, setTyped] = useState(String(own && held ? Math.min(FIRST_ORDER, held) : FIRST_ORDER));
   const [caption, setCaption] = useState("");
   const [result, setResult] = useState<{ error?: string; notice?: string }>({});
   const [pending, start] = useTransition();
@@ -41,6 +42,14 @@ export function TradePanel({ stock }: { stock: Stock }) {
           The price moved more than {priceRules.haltSwing * 100}% in a day, so everyone gets a breather. It opens again in {minutes === 1 ? "a minute" : `${minutes} minutes`}.
         </p>
       </Sketch>
+    );
+  }
+
+  if (own && !held) {
+    return (
+      <p role="status" className="mt-6 text-xl leading-snug">
+        {result.notice ?? "This is you. Only your friends can back you."}
+      </p>
     );
   }
 
@@ -73,7 +82,7 @@ export function TradePanel({ stock }: { stock: Stock }) {
 
   return (
     <Sketch key="open" as="section" seed="trade" fill={theme.paper} className="mt-6 p-4 sm:p-5" aria-label={`Trade $${stock.ticker}`}>
-      {held > 0 && (
+      {held > 0 && !own && (
         <div role="group" aria-label="What to do" className="mb-3 flex gap-2">
           {(["back", "out"] as const).map((s) => (
             <button
@@ -108,7 +117,7 @@ export function TradePanel({ stock }: { stock: Stock }) {
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           error={result.error}
-          hint={stock.id === me && side === "back" ? "Backing yourself is allowed. The feed calls it insider trading." : undefined}
+          hint={own ? "You can't back yourself any more, but you can back out of the shares you have." : undefined}
         />
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <ActionButton type="submit" size="lg" seed="trade-go" disabled={pending || !ready}>

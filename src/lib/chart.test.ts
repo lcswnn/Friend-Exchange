@@ -43,3 +43,24 @@ describe("buildTimeChart", () => {
     expect(nearest([[0, 0], [10, 0], [30, 0]], 999)).toBe(2);
   });
 });
+
+describe("a day of ticks", () => {
+  const box = { width: 660, height: 340, left: 10, right: 58, top: 26, bottom: 30 };
+  const day = Array.from({ length: 97 }, (_, i) => ({ minutesAgo: (96 - i) * 15, price: 10 + Math.sin(i / 15) * 0.05 }));
+  const stops = (d: string) => d.split(/[MLC]/).filter(Boolean).map((part) => part.split(",").slice(-2).map(Number));
+  const passes = (d: string, [x, y]: [number, number]) => stops(d).some(([sx, sy]) => Math.abs(sx - x) < 0.01 && Math.abs(sy - y) < 0.01);
+
+  it("is drawn in longer strokes, but every price can still be read", () => {
+    const chart = buildTimeChart(day, box);
+    expect(chart.points).toHaveLength(97);
+    expect(stops(chart.d).length).toBeLessThan(50);
+    expect(passes(chart.d, chart.points[0])).toBe(true);
+    expect(passes(chart.d, chart.points[96])).toBe(true);
+  });
+  it("keeps both sides of a jump, so it stays sharp", () => {
+    const jumped = day.map((p, i) => (i >= 51 ? { ...p, price: p.price * 1.04 } : p));
+    const chart = buildTimeChart(jumped, box);
+    expect(passes(chart.d, chart.points[50])).toBe(true);
+    expect(passes(chart.d, chart.points[51])).toBe(true);
+  });
+});

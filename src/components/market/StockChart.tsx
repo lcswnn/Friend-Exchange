@@ -143,7 +143,7 @@ function StockChart({ stock, range }: { stock: Stock; range: Range }) {
 /** What the news was, handwritten on the chart where it moved the price. */
 function ChartNote({ stock, history, points }: { stock: Stock; history: Stock["history"]; points: [number, number][] }) {
   const { note } = stock;
-  const i = note ? history.findIndex((p) => p.minutesAgo === note.minutesAgo) : -1;
+  const i = note ? history.findLastIndex((p) => p.minutesAgo === note.minutesAgo) : -1;
   if (!note || i < 1) return null;
   const [x, after] = points[i];
   const before = points[i - 1][1];

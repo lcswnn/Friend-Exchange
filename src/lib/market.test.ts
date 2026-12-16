@@ -14,6 +14,7 @@ const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
   backers: 0,
   listed: true,
   haltedMinutes: null,
+  cooling: false,
   netWorth: 1_000,
   ...more,
 });
@@ -26,6 +27,10 @@ const exchanges = [group, league];
 let n = 0;
 const trade = (who: string, about = "jake", more: Partial<{ side: "back" | "out"; minutesAgo: number }> = {}): FeedItem => ({
   kind: "trade", key: `t${n++}`, minutesAgo: 5, about, who, side: "back", shares: 1, price: 10, ...more,
+});
+
+const chatter = (changePct: number, more: Partial<{ about: string; minutesAgo: number }> = {}): FeedItem => ({
+  kind: "chatter", key: `c${n++}`, minutesAgo: 5, about: "jake", text: "A beekeeper in Reno sneezed.", changePct, ...more,
 });
 
 describe("price history", () => {
@@ -78,8 +83,15 @@ describe("why a price moved", () => {
     expect(whyMoved(jake, [trade("theo", "jake", { side: "out" })])).toBe("1 person backed out of Jake in the past day.");
   });
   it("explains a price that slips with nobody trading", () => {
-    expect(whyMoved(stock("theo", 9.8), [])).toBe("Cooling off. Nobody has backed Theo in the past day.");
-    expect(whyMoved(stock("theo", 10), [])).toBe("Quiet. Nobody has traded Theo in the past day.");
+    expect(whyMoved(stock("theo", 9.8, { cooling: true }), [])).toBe("Cooling off. Nobody has backed Theo in the past day.");
+  });
+  it("doesn't blame cooling for a small drift on a stock with no hype", () => {
+    expect(whyMoved(stock("theo", 9.95), [])).toBe("Quiet. Nobody has traded Theo in the past day, so the price is just drifting.");
+  });
+  it("adds Street chatter from the past day, about this stock only", () => {
+    expect(whyMoved(jake, [chatter(3.21)])).toBe("Street chatter moved Jake up 3.2%.");
+    expect(whyMoved(jake, [trade("maya"), chatter(-4)])).toBe("1 person backed Jake in the past day. Street chatter moved Jake down 4.0%.");
+    expect(whyMoved(stock("theo"), [chatter(3), chatter(3, { about: "theo", minutesAgo: 2 * DAY })])).toContain("Quiet.");
   });
 });
 

@@ -9,6 +9,7 @@ import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
+import { ShareChatter } from "./ShareChatter";
 
 const PAGE = 10;
 
@@ -118,6 +119,8 @@ function Item({ item }: { item: FeedItem }) {
         </p>
         <p className="mt-1 text-lg">
           <Change pct={item.changePct} className="text-base" /> Street chatter, <Time minutes={item.minutesAgo} />
+          <span aria-hidden className="mx-2">·</span>
+          <ShareChatter person={about} text={item.text} changePct={item.changePct} />
         </p>
       </div>
     </>

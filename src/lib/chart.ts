@@ -20,6 +20,22 @@ export function buildChartPath(values: number[], width: number, height: number, 
 
 type Box = { width: number; height: number; left: number; right: number; top: number; bottom: number };
 
+/** A pencil can't wobble nicely over tiny steps, so strokes are at least this long, in pixels. */
+const STROKE = 18;
+/** A move this tall between neighbors is a jump. */
+const JUMP = 10;
+
+/** The points worth drawing through: the ends, both sides of every jump, and enough in between. */
+function strokesThrough(points: [number, number][]): [number, number][] {
+  const jump = (i: number) => i > 0 && i < points.length && Math.abs(points[i][1] - points[i - 1][1]) >= JUMP;
+  let last = -Infinity;
+  return points.filter(([x], i) => {
+    const keep = i === points.length - 1 || x - last >= STROKE || jump(i) || jump(i + 1);
+    if (keep) last = x;
+    return keep;
+  });
+}
+
 /** A price line over time, with round-number price lines to draw behind it. */
 export function buildTimeChart(points: PricePoint[], box: Box) {
   const prices = points.map((p) => p.price);
@@ -35,7 +51,8 @@ export function buildTimeChart(points: PricePoint[], box: Box) {
     .range([box.height - box.bottom, box.top]);
   const at = points.map((p) => [x(p.minutesAgo), y(p.price)] as [number, number]);
   return {
-    d: line().curve(curveCatmullRom.alpha(0.5))(at) ?? "",
+    d: line().curve(curveCatmullRom.alpha(0.5))(strokesThrough(at)) ?? "",
+    /** Every price, including the ones the line skips past. */
     points: at,
     x: (minutesAgo: number) => x(minutesAgo),
     ticks: y.ticks(4).map((price) => ({ price, y: y(price) })),

@@ -17,8 +17,15 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 3. `supabase/migrations/20261214000003_settings.sql` (changing your avatar and ticker)
 4. `supabase/migrations/20261216000001_price_math.sql` (how prices are worked out)
 5. `supabase/migrations/20261216000002_exchanges_and_trading.sql` (exchanges, joining, and trading)
+6. `supabase/migrations/20261216000003_self_moving_prices.sql` (prices that tick every 15 minutes, Street chatter, and the bell)
+7. `supabase/migrations/20261216000004_chatter_lines.sql` (the Street chatter jokes)
+8. `supabase/migrations/20261216000005_no_backing_yourself.sql` (nobody can back their own stock)
 
 The second file lists slurs. It's the blocklist for names and tickers.
+
+The sixth file turns on `pg_cron`, which runs the 15-minute job. To check it's working, wait for the next quarter hour and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
+
+To change the jokes later, edit the seventh file and run all of it again. It replaces the old list.
 
 If you'd rather use the command line: `pnpm exec supabase login`, `pnpm exec supabase link`, then `pnpm exec supabase db push`. Pick one way and stick with it, because the command line doesn't know about files you ran by hand.
 

@@ -1,20 +1,22 @@
 import "server-only";
 import { avatarFromSeed, avatarSchema } from "./avatar";
-import { bigMoves, type Exchange, type FeedItem, type Stock } from "./market";
+import { bigMoves, lastChatter, type Exchange, type FeedItem, type Stock } from "./market";
 import { createClient } from "./supabase/server";
 
 type MemberRow = {
   id: string; name: string; ticker: string; avatar: unknown; listed: boolean; price: number; net_worth: number;
-  halted_minutes: number | null; backers: number; history: [minutesAgo: number, price: number][];
+  halted_minutes: number | null; cooling: boolean; backers: number; history: [minutesAgo: number, price: number][];
 };
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null }
+  | { kind: "chatter"; text: string; move: number }
   | { kind: "listed"; back: boolean }
   | { kind: "delisted" }
 );
 type ExchangeRow = {
   id: string; name: string; code: string; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
+  notices: { key: string; minutes_ago: number; text: string; move: number; read: boolean }[];
 };
 
 /** Every exchange the signed-in person is in, newest first. `me` is their account id. */
@@ -30,7 +32,14 @@ function readExchange(row: ExchangeRow): Exchange {
   const moves = members.filter((s) => s.listed).flatMap((s) => bigMoves(s.history).map((move, i): FeedItem => ({ ...move, kind: "move", key: `move-${s.id}-${i}`, about: s.id })));
   // On a tie, the move goes above the trade that caused it.
   const feed = [...moves, ...row.feed.map(readFeedItem)].sort((a, b) => a.minutesAgo - b.minutesAgo);
-  return { id: row.id, name: row.name, code: row.code, members, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen, notices: [] };
+  return {
+    id: row.id, name: row.name, code: row.code, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
+    members: members.map((s) => {
+      const chatter = lastChatter(s.id, feed);
+      return chatter ? { ...s, note: { minutesAgo: chatter.minutesAgo, text: "Street chatter" } } : s;
+    }),
+    notices: row.notices.map(({ minutes_ago, move, ...notice }) => ({ ...notice, minutesAgo: minutes_ago, changePct: move * 100 })),
+  };
 }
 
 function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row }: MemberRow): Stock {
@@ -44,13 +53,16 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
     backers: row.backers,
     netWorth: net_worth,
     haltedMinutes: halted_minutes,
+    cooling: row.cooling,
     history: history.map(([minutesAgo, price]) => ({ minutesAgo, price })),
   };
 }
 
 function readFeedItem({ minutes_ago, ...row }: FeedRow): FeedItem {
   const item = { ...row, minutesAgo: minutes_ago };
-  return item.kind === "trade" ? { ...item, caption: item.caption ?? undefined } : item;
+  if (item.kind === "trade") return { ...item, caption: item.caption ?? undefined };
+  if (item.kind === "chatter") return { ...item, changePct: item.move * 100 };
+  return item;
 }
 
 export type Teaser = { name: string; full: boolean; joined: boolean; members: { ticker: string; avatar: ReturnType<typeof avatarFromSeed>; price: number }[] };

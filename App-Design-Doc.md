@@ -19,7 +19,7 @@ Backed is a play-money stock market where each person in a friend group is a sto
 | --------------------- | ---------------------------------------------------------------- |
 | Format                | Mobile-first web app, one link per group chat                    |
 | Who can list a stock  | Only yourself. Anyone can delist themselves at any time          |
-| Buying your own stock | Allowed, shown with an "insider trading" badge                   |
+| Buying your own stock | Not allowed for now, so nobody can pump their own price. Anyone who already holds their own shares can still back out |
 | Trading hours         | 24/7                                                             |
 | Trade captions        | Optional one-line reason on any trade                            |
 | Currency              | Play chips only. Never bought, sold, or cashed out               |
@@ -48,10 +48,10 @@ A group creates one exchange, shares its link in the group chat, and every membe
 1. **Create.** Someone creates an exchange and copies its link into the group chat.
 2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign up with an email and password and verify the email, or log in. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
 3. **Chips.** Every member starts with 1,000 play chips in each exchange they join.
-4. **Trade.** Members buy and sell shares in anyone listed, including themselves. Each trade can carry an optional one-line reason.
+4. **Trade.** Members buy and sell shares in anyone listed except themselves. Each trade can carry an optional one-line reason.
 5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
 6. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason), news headlines, Street chatter, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.
-7. **Score.** Net worth = chips + what your shares would sell for right now. The leaderboard ranks members by net worth. Shares aren't counted at the current price, because your own buying raises it, so putting everything on yourself would win instantly.
+7. **Score.** Net worth = chips + what your shares would sell for right now. The leaderboard ranks members by net worth. Shares aren't counted at the current price, because your own buying raises it, so putting everything on one friend would win instantly.
 
 ### Share moments
 
@@ -64,7 +64,7 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 - Ticker tape running across the top of the exchange
 - Opening bell sound when you join
-- "Insider trading" badge when you buy your own stock
+- "Insider trading" badge on trades in your own stock (only old ones, while buying it is off)
 - Circuit breaker: trading halts for 1 hour, with a countdown, on a stock that swings more than 40% in a day
 - Bloomberg-terminal style headlines written by the AI for every news item
 - "Penny stock" badge on any stock whose fundamentals are below $5
@@ -115,7 +115,7 @@ The market factor makes every chart move all day, even in an exchange nobody has
 
 - Once per exchange day, every eligible stock rolls for a Street chatter event: a 20% chance (about one or two a week per stock), at a random time between 9am and 10pm exchange time.
 - **Size:** a random 2% to 5% move, up or down 50/50, applied instantly to `market`. If the move would cross the hard bounds, it flips direction (or shrinks). The rest of the day's tick path continues from the new level. The pull toward 1.0 fades the move over the following days.
-- **Reason:** a line picked from a **template library** of a few hundred fill-in-the-blank lines (drafted with AI once, approved by the owner, shipped as a file in the repo). Blanks are things like a made-up trader, a city, a share count, the ticker, and the % move. Example: "A retired dentist in Tampa dumped 40 shares of $JAKE after mistaking it for a crypto coin." There is no AI call at runtime.
+- **Reason:** a line picked from a **template library** of fill-in-the-blank lines (drafted with AI once, approved by the owner, shipped as a file in the repo: `supabase/migrations/20261216000004_chatter_lines.sql`). It starts with about 40 lines and 30 each of traders and cities, and can grow to a few hundred. An exchange doesn't see a line again until it has had all the others for that direction. Blanks are things like a made-up trader, a city, a share count, the ticker, and the % move. Example: "A retired dentist in Tampa dumped 40 shares of $JAKE after mistaking it for a crypto coin." There is no AI call at runtime.
 - **Template rules:** the joke is always about the made-up trader's silly reason, never about the real person. No templates touch the blocked topics, or the person's looks, life, or traits. The share counts are fiction and never change anyone's holdings.
 - **Who sees it:** the ticker owner gets an in-app notification (a bell with unread count; push notifications stay cut from v1). The event also appears in the exchange feed with a "Street chatter" tag, styled clearly differently from friends' trades and never attributed to a member.
 - **Sharing:** every event can be shared as a Street chatter card (see Share moments), and the closing-bell card includes the day's best one.
@@ -131,7 +131,7 @@ The market factor makes every chart move all day, even in an exchange nobody has
 
 - **Asymmetric moves:** a **daily cap on news moves** per stock. Within one exchange day, news can move fundamentals at most +20% up and −10% down in total, so the game rewards cheering friends on more than tearing them down. The SEC fine counts toward the −10%. Trading is not under this cap. It is limited by the circuit breaker and pile-on detection instead.
 - **Circuit breaker:** if a stock's price moves more than 40% within the exchange's day, trading on it halts for 1 hour (starting value), with a visible countdown.
-- **Buying yourself:** allowed, flagged with the insider-trading badge in the feed.
+- **Buying yourself:** not allowed for now. The trade function refuses it.
 
 ## News input and AI classifier
 
@@ -293,11 +293,11 @@ See CLAUDE.md for the full stack and visual tooling.
 | accounts  | One per signed-in person (id = auth user id): display name, ticker (unique, case-insensitive), ticker_changed_at, avatar options JSON, banned |
 | ticker_reservations | Tickers given up in a ticker change, held for 30 days before anyone else can claim them |
 | exchanges | One per group chat: id, name, time zone, closing-bell time, created_at |
-| members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until |
+| members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until, and where today's tick path is (day, open, part) |
 | holdings  | Member × stock (another member in the same exchange): shares owned |
 | trades    | Member, stock, side, shares, price, optional caption, time |
 | price_points | Stock, time, price, fundamentals, hype, market, reason (trade, news, reversal, fine, tick, street chatter) |
-| market_events | Street chatter: stock, time, direction, % move, template id, rendered text |
+| market_events | Street chatter: stock, time, % move (negative is down), template line, rendered text |
 | notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
 | news      | Poster, stock, raw text, AI output, tier, direction, status, expires_at, time |
 | votes     | Member × news item: confirm or cap |
@@ -361,4 +361,4 @@ Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 - [x] Maximum members per exchange: 20 (starting value)
 - [ ] Where line boil goes, if anywhere (none in v1 for now; revisit once the static drawn UI exists)
 - [ ] Street chatter tuning: 20% daily chance, 2–5% size, and a 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
-- [ ] Write and approve the Street chatter template library (a few hundred lines, both directions)
+- [ ] Approve the Street chatter template library. A first 40 lines are drafted; add more once groups start seeing repeats

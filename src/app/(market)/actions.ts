@@ -68,6 +68,7 @@ export async function getQuote(raw: Order): Promise<Quote | null> {
 }
 
 const refusals: Record<string, string> = {
+  own_stock: "You can't back yourself. Only your friends can.",
   no_chips: "You don't have enough chips for that.",
   no_shares: "You don't have that many shares.",
   price_moved: "The price just moved. Check the new one and try again.",
@@ -106,6 +107,12 @@ export async function setListed(exchange: string, listed: boolean): Promise<Form
   }
   console.error(`[market] set listed: ${error?.message ?? data}`);
   return { error: OOPS };
+}
+
+export async function markNoticesRead(exchange: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_notices_read", { p_exchange: exchange });
+  if (error) console.error(`[market] mark notices read: ${error.message}`);
 }
 
 export async function markFeedRead(exchange: string) {

@@ -21,6 +21,8 @@ export type Stock = {
   listed: boolean;
   /** Minutes until trading starts again after a big swing. Null when it's open. */
   haltedMinutes: number | null;
+  /** True while there's hype left from trading to fade away. */
+  cooling: boolean;
   /** Chips plus what their shares would sell for. */
   netWorth: number;
 };
@@ -38,7 +40,8 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
   | { kind: "delisted" }
 );
 
-export type Notice = { key: string; minutesAgo: number; text: string };
+/** Something in the bell: Street chatter about you. */
+export type Notice = { key: string; minutesAgo: number; text: string; changePct: number; read: boolean };
 
 /** Everything one member sees in one exchange. */
 export type Exchange = {
@@ -107,17 +110,26 @@ export function unreadIn(feed: FeedItem[], seen: number, me: string): number {
   return feed.filter((item) => item.minutesAgo < seen && !mine(item)).length;
 }
 
+/** The newest Street chatter about someone in the past day. */
+export function lastChatter(id: string, feed: FeedItem[]) {
+  return feed.find((item): item is Extract<FeedItem, { kind: "chatter" }> => item.kind === "chatter" && item.about === id && item.minutesAgo <= DAY);
+}
+
 /** Why a price moved in the past day, in plain words. */
 export function whyMoved(stock: Stock, feed: FeedItem[]): string {
   const people = { back: new Set<string>(), out: new Set<string>() };
   for (const item of feed) if (item.kind === "trade" && item.about === stock.id && item.minutesAgo <= DAY) people[item.side].add(item.who);
   const count = (n: number) => (n === 1 ? "1 person" : `${n} people`);
   const [back, out] = [people.back.size, people.out.size];
-  if (back && out) return `${count(back)} backed ${stock.name} and ${count(out)} backed out in the past day.`;
-  if (back) return `${count(back)} backed ${stock.name} in the past day.`;
-  if (out) return `${count(out)} backed out of ${stock.name} in the past day.`;
-  if (dayChange(stock) < -0.05) return `Cooling off. Nobody has backed ${stock.name} in the past day.`;
-  return `Quiet. Nobody has traded ${stock.name} in the past day.`;
+  const reasons: string[] = [];
+  if (back && out) reasons.push(`${count(back)} backed ${stock.name} and ${count(out)} backed out in the past day.`);
+  else if (back) reasons.push(`${count(back)} backed ${stock.name} in the past day.`);
+  else if (out) reasons.push(`${count(out)} backed out of ${stock.name} in the past day.`);
+  const chatter = lastChatter(stock.id, feed);
+  if (chatter) reasons.push(`Street chatter moved ${stock.name} ${chatter.changePct >= 0 ? "up" : "down"} ${Math.abs(chatter.changePct).toFixed(1)}%.`);
+  if (reasons.length) return reasons.join(" ");
+  if (stock.cooling) return `Cooling off. Nobody has backed ${stock.name} in the past day.`;
+  return `Quiet. Nobody has traded ${stock.name} in the past day, so the price is just drifting.`;
 }
 
 /** Everyone but you, biggest move today first, in either direction. */

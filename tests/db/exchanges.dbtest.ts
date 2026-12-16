@@ -1,41 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { avatar, claim, freshTicker, person, visitor } from "./people";
+import { avatar, claim, group, person, stockIn, trader, visitor } from "./people";
 import { execSql } from "./sql";
-
-type Person = Awaited<ReturnType<typeof trader>>;
-
-/** Someone with a finished account. */
-async function trader(name = "Jake") {
-  const ticker = freshTicker();
-  const { client, id } = await person();
-  expect(await claim(client, { name, ticker })).toBe("ok");
-  const call = async (fn: string, args: Record<string, unknown> = {}) => {
-    const { data, error } = await client.rpc(fn, args);
-    if (error) throw error;
-    return data;
-  };
-  return { id, ticker, client, call };
-}
-
-/** An exchange with this many people in it. The first one made it. */
-async function group(size: number) {
-  const people: Person[] = [];
-  for (let i = 0; i < size; i++) people.push(await trader(`Person ${"ABCDEFG"[i]}`));
-  const { status, id, code } = await people[0].call("create_exchange", { p_name: "Group chat", p_time_zone: "America/Chicago" });
-  expect(status).toBe("ok");
-  for (const p of people.slice(1)) expect(await p.call("join_exchange", { p_code: code })).toEqual({ status: "ok", id });
-  const look = async (p: Person) => (await p.call("my_market")).exchanges.find((e: { id: string }) => e.id === id);
-  const trade = (who: Person, about: Person, side: "back" | "out", shares: number, more = {}) =>
-    who.call("trade", { p_exchange: id, p_person: about.id, p_side: side, p_shares: shares, p_caption: null, p_shown: null, ...more });
-  const quote = (who: Person, about: Person, side: "back" | "out", shares: number) =>
-    who.call("trade_quote", { p_exchange: id, p_person: about.id, p_side: side, p_shares: shares });
-  const member = (p: Person) => `(select id from public.members where exchange_id = '${id}' and account_id = '${p.id}')`;
-  return { people, id, code, look, trade, quote, member };
-}
-
-const stockIn = (market: { members: { id: string }[] }, p: Person) => market.members.find((m) => m.id === p.id) as unknown as Record<string, never> & {
-  price: number; listed: boolean; net_worth: number; halted_minutes: number | null; history: [number, number][];
-};
 
 describe("creating and joining", () => {
   it("lists the creator at $10 with 1,000 chips", async () => {
@@ -157,12 +122,21 @@ describe("backing", () => {
     expect(await quote(a, b, "back", 1)).toMatchObject({ max: 0 });
   });
 
-  it("lets you back yourself", async () => {
+  it("won't let you back yourself", async () => {
     const { people: [a], trade, look } = await group(1);
-    expect(await trade(a, a, "back", 5)).toMatchObject({ status: "ok" });
+    expect(await trade(a, a, "back", 5)).toEqual({ status: "own_stock" });
     const e = await look(a);
-    expect(e.feed[0]).toMatchObject({ who: a.id, about: a.id });
-    expect(stockIn(e, a).net_worth).toBeCloseTo(1000, 1);
+    expect(e.chips).toBe(1000);
+    expect(stockIn(e, a).price).toBe(10);
+    expect(e.feed).toHaveLength(1);
+  });
+
+  it("lets you out of your own shares from when backing yourself was allowed", async () => {
+    const { people: [a], trade, look, member } = await group(1);
+    execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(a)}, ${member(a)}, 5, 51.25)`);
+    execSql(`update public.members set hype = 1.05, hype_updated_at = now(), chips = 948.75 where id = ${member(a)}`);
+    expect(await trade(a, a, "out", 5)).toMatchObject({ status: "ok", shares: 0 });
+    expect((await look(a)).chips).toBeCloseTo(1000, 1);
   });
 
   it("refuses odd orders", async () => {
@@ -272,10 +246,10 @@ describe("delisting", () => {
   });
 
   it("can't be used to make chips", async () => {
-    const { people: [a], trade, quote, look, id } = await group(1);
-    const { max } = await quote(a, a, "back", 1);
-    await trade(a, a, "back", max);
-    await a.call("set_listed", { p_exchange: id, p_listed: false });
+    const { people: [a, b], trade, quote, look, id } = await group(2);
+    const { max } = await quote(a, b, "back", 1);
+    await trade(a, b, "back", max);
+    await b.call("set_listed", { p_exchange: id, p_listed: false });
     expect((await look(a)).chips).toBeLessThanOrEqual(1000);
   });
 

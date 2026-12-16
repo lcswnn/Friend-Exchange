@@ -3,10 +3,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logOut } from "@/app/(account)/actions";
+import { markNoticesRead } from "@/app/(market)/actions";
 import { HoverHighlight } from "@/components/sketch/HoverHighlight";
 import { Sketch } from "@/components/sketch/Sketch";
-import { ago, dayChange, priceOf } from "@/lib/market";
+import { ago, dayChange, priceOf, type Notice } from "@/lib/market";
 import { theme } from "@/lib/theme";
+import { Change } from "./Change";
 import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
 import { MoneyChip } from "./MoneyPanel";
@@ -118,14 +120,18 @@ function Tab({ href, label, unread = 0, className }: { href: string; label: stri
 
 function Notices() {
   const { exchange } = useMarket();
-  const [read, setRead] = useState(false);
   const { notices } = exchange;
-  const unread = read ? 0 : notices.length;
+  // The database remembers what you've read. This covers the moment before it answers.
+  const [read, setRead] = useState<Notice[] | null>(null);
+  const unread = read === notices ? 0 : notices.filter((n) => !n.read).length;
   return (
     <Popover
       label={unread ? `Notifications, ${unread} new` : "Notifications"}
       seed="notices"
-      onOpen={() => setRead(true)}
+      onOpen={() => {
+        setRead(notices);
+        if (unread) void markNoticesRead(exchange.id);
+      }}
       button={
         <span className="relative">
           <svg aria-hidden width="30" height="30" viewBox="0 0 30 30" fill="none" stroke={theme.ink} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -137,12 +143,15 @@ function Notices() {
     >
       {() =>
         notices.length === 0 ? (
-          <p className="px-2 py-1 text-lg">Nothing yet. News about you will land here.</p>
+          <p className="px-2 py-1 text-lg">Nothing yet. Street chatter about you will land here.</p>
         ) : (
-          <ul className="w-80 max-w-full divide-y divide-ink/15">
+          <ul className="max-h-[70vh] w-80 max-w-full divide-y divide-ink/15 overflow-y-auto">
             {notices.map((n) => (
               <li key={n.key} className="px-2 py-2 text-lg leading-snug">
-                {n.text} <span className="font-mono text-xs whitespace-nowrap">{ago(n.minutesAgo)}</span>
+                {n.text}
+                <span className="block">
+                  <Change pct={n.changePct} className="text-base" /> Street chatter, <span className="whitespace-nowrap">{ago(n.minutesAgo)}</span>
+                </span>
               </li>
             ))}
           </ul>
