@@ -40,6 +40,9 @@ export const priceRules = {
   pressADay: 2,
   tipsADay: 5,
   newsTriesADay: 20,
+  /** Most posts and replies the AI reads in a day (UTC): for one person across all their exchanges, and for the whole site. */
+  aiChecksADay: 40,
+  siteAiChecksADay: 5_000,
   newsDayUp: 0.2,
   newsDayDown: 0.1,
   news: {

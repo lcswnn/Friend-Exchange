@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { redirectFor, type Viewer } from "@/lib/routes";
+import { READY_COOKIE, canSkipLookup, redirectFor, type Viewer } from "@/lib/routes";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 /**
@@ -28,15 +28,19 @@ export async function proxy(request: NextRequest) {
   // Form posts decide where to go themselves.
   if (request.method !== "GET") return response;
 
+  const path = request.nextUrl.pathname;
   let viewer: Viewer = "signed-out";
   if (data?.claims) {
+    // Pages load their own data and check again, so a note in the browser is enough here. It saves a database trip on every page.
+    if (canSkipLookup(path, data.claims.sub, request.cookies.get(READY_COOKIE)?.value)) return response;
     const { data: account, error } = await supabase.from("accounts").select("id").eq("id", data.claims.sub).maybeSingle();
     // If the lookup fails we don't know where they belong, so let the page deal with it.
     if (error) return response;
     viewer = account ? "ready" : "needs-ticker";
+    if (account) response.cookies.set(READY_COOKIE, account.id, { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: 60 * 60 * 24 * 30 });
   }
 
-  const to = redirectFor(request.nextUrl.pathname, viewer);
+  const to = redirectFor(path, viewer);
   if (!to) return response;
   const redirect = NextResponse.redirect(new URL(to, request.url));
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);

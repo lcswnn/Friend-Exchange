@@ -35,7 +35,7 @@ async function quietGroup(size: number) {
 
 describe("the 15-minute job", () => {
   it("is scheduled, along with the nightly tidy", () => {
-    expect(execSql("select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job where active")).toBe("market */15 * * * *, thin-prices 10 4 * * *");
+    expect(execSql("select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job where active")).toBe("market * * * * *, thin-prices 10 4 * * *");
   });
 
   it("only sets a new stock's clock the first time, so joining doesn't move you", async () => {

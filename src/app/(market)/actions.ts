@@ -155,6 +155,7 @@ const newsRefusals: Record<string, string> = {
   press_limit: `That's your ${priceRules.pressADay} posts about yourself for today. A friend can still post about you.`,
   tip_limit: `That's your ${priceRules.tipsADay} posts about friends for today.`,
   too_many_tries: "That's enough news for one day. Try again tomorrow.",
+  closed: "The news desk is closed for today. Try again tomorrow.",
   sensitive: "This one's off the exchange.",
   not_news: "That doesn't sound like news. Say something they did.",
 };
@@ -210,13 +211,13 @@ export async function replyToNews(news: number, raw: string): Promise<FormState>
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims.sub) return { error: OOPS };
-  // Also checks that the news is about them, before the AI costs anything.
-  const { data: headline, error } = await supabase.rpc("news_to_answer", { p_news: news });
-  if (!headline) {
+  // Also checks that the news is about them, and that they have tries left, before the AI costs anything.
+  const { data: begun, error } = await supabase.rpc("begin_reply", { p_news: news });
+  if (begun?.status !== "ok") {
     if (error) console.error(`[news] reply: ${error.message}`);
-    return { error: "You can't reply to that." };
+    return { error: newsRefusals[begun?.status] ?? "You can't reply to that." };
   }
-  const allowed = await allowsReply(headline, text.data);
+  const allowed = await allowsReply(begun.headline, text.data);
   if (allowed === null) return { error: NO_ANSWER };
   if (!allowed) return { error: "This one's off the exchange." };
   const { data: done, error: failed } = await createAdminClient().rpc("save_statement", { p_account: auth.claims.sub, p_news: news, p_text: text.data });

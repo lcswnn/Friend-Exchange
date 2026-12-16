@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redirectFor, type Viewer } from "./routes";
+import { canSkipLookup, redirectFor, type Viewer } from "./routes";
 
 const table: [Viewer, Record<string, string | null>][] = [
   ["signed-out", { "/": null, "/login": null, "/signup": null, "/verify": null, "/reset": null, "/welcome": "/login", "/home": "/login", "/feed": "/login", "/exchange": "/login", "/start": "/login", "/x/abc": null, "/profile": "/login", "/settings": "/login" }],
@@ -14,5 +14,20 @@ describe.each(table)("%s", (viewer, rows) => {
       const to = redirectFor(path, viewer);
       if (to) expect(redirectFor(to, viewer)).toBeNull();
     }
+  });
+});
+
+describe("remembering that someone has finished setup", () => {
+  it("saves asking the database on pages they'd stay on", () => {
+    expect(canSkipLookup("/home", "ann", "ann")).toBe(true);
+    expect(canSkipLookup("/x/abc", "ann", "ann")).toBe(true);
+  });
+  it("doesn't count for anyone else on the same browser", () => {
+    expect(canSkipLookup("/home", "ben", "ann")).toBe(false);
+    expect(canSkipLookup("/home", "ben", undefined)).toBe(false);
+  });
+  it("is never enough to send them somewhere, so an out-of-date one can't cause a loop", () => {
+    expect(canSkipLookup("/welcome", "ann", "ann")).toBe(false);
+    expect(canSkipLookup("/login", "ann", "ann")).toBe(false);
   });
 });

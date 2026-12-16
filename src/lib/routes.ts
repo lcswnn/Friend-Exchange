@@ -11,3 +11,9 @@ export function redirectFor(path: string, viewer: Viewer): string | null {
   if (viewer === "needs-ticker") return marketPages.includes(path) || signInPages.includes(path) ? "/welcome" : null;
   return path === "/" || path === "/welcome" || signInPages.includes(path) ? "/home" : null;
 }
+
+/** Holds the id of whoever on this browser has finished setup. */
+export const READY_COOKIE = "ready";
+
+/** Whether the browser's note that this person finished setup is enough to let them stay on `path` without asking the database. */
+export const canSkipLookup = (path: string, person: string, remembered: string | undefined) => remembered === person && redirectFor(path, "ready") === null;

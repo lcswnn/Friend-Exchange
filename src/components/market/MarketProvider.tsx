@@ -3,10 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { markFeedRead } from "@/app/(market)/actions";
 import { EXCHANGE_COOKIE } from "@/lib/exchange-rules";
+import { FIRST_WAIT_MS, nextWait, spread } from "@/lib/live";
 import { unreadIn, type Exchange, type Stock } from "@/lib/market";
-
-/** How often an open page asks for new prices and trades. */
-const REFRESH_MS = 15_000;
 
 type Market = {
   /** Your account id. */
@@ -103,14 +101,46 @@ function rememberExchange(id: string) {
 function useLiveMarket() {
   const router = useRouter();
   useEffect(() => {
-    const look = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    let timer: ReturnType<typeof setTimeout>;
+    let wait = FIRST_WAIT_MS;
+    let seen: string | undefined;
+    let looking = false;
+    let stopped = false;
+
+    const look = async () => {
+      clearTimeout(timer);
+      if (looking || document.visibilityState !== "visible") return;
+      looking = true;
+      const version = await latestVersion();
+      looking = false;
+      if (stopped) return;
+      const changed = typeof version === "string" && version !== seen;
+      // The version was read before this reload, so a change that lands in between is caught next time.
+      if (changed || version === null) router.refresh();
+      if (changed) seen = version;
+      wait = nextWait(wait, changed);
+      timer = setTimeout(look, spread(wait, Math.random()));
     };
-    const timer = setInterval(look, REFRESH_MS);
-    document.addEventListener("visibilitychange", look);
+    const onVisible = () => {
+      wait = FIRST_WAIT_MS;
+      void look();
+    };
+    timer = setTimeout(look, spread(wait, Math.random()));
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [router]);
+}
+
+/** Changes whenever something you can see does. Null if the server can't tell, and undefined if it didn't answer. */
+async function latestVersion(): Promise<string | null | undefined> {
+  try {
+    const response = await fetch("/changes", { cache: "no-store" });
+    return response.ok ? ((await response.json()) as { version: string | null }).version : undefined;
+  } catch {
+    return undefined;
+  }
 }

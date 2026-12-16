@@ -142,6 +142,55 @@ describe("posting news", () => {
   });
 });
 
+describe("what the AI can cost in a day", () => {
+  const used = (who: string, checks: number) =>
+    execSql(`insert into private.ai_days (day, account_id, checks) values ((now() at time zone 'utc')::date, ${who}, ${checks}) on conflict (day, account_id) do update set checks = excluded.checks`);
+  const site = "private.whole_site()";
+
+  it("counts one person's posts across every exchange", async () => {
+    const one = await group(2);
+    const [a, b] = one.people;
+    const other = await a.call("create_exchange", { p_name: "Second chat", p_time_zone: "UTC" });
+    await b.call("join_exchange", { p_code: other.code });
+    used(`'${a.id}'`, 39);
+    expect(await begin(one, a, b)).toMatchObject({ status: "ok" });
+    expect(await a.call("begin_news", { p_exchange: other.id, p_person: b.id, p_body: "ran a race" })).toEqual({ status: "too_many_tries" });
+    expect(await begin(one, b, a)).toMatchObject({ status: "ok" });
+  });
+
+  it("counts replies too, even ones that get turned down", async () => {
+    const g = await group(3);
+    const [a, b, c] = g.people;
+    const id = await post(g, a, b);
+    expect(await c.call("begin_reply", { p_news: id })).toEqual({ status: "not_allowed" });
+    used(`'${b.id}'`, 39);
+    expect(await b.call("begin_reply", { p_news: id })).toEqual({ status: "ok", headline: "JAKE SHIPS HALF MARATHON" });
+    expect(await b.call("begin_reply", { p_news: id })).toEqual({ status: "too_many_tries" });
+  });
+
+  it("closes the news desk for everyone once the whole site hits its limit", async () => {
+    const g = await group(3);
+    const [a, b] = g.people;
+    const id = await post(g, a, b);
+    const before = execSql(`select checks from private.ai_days where account_id = ${site} and day = (now() at time zone 'utc')::date`);
+    try {
+      used(site, 4999);
+      expect(await begin(g, a, b)).toMatchObject({ status: "ok" });
+      expect(await begin(g, a, b)).toEqual({ status: "closed" });
+      expect(await b.call("begin_reply", { p_news: id })).toEqual({ status: "closed" });
+    } finally {
+      used(site, Number(before));
+    }
+  });
+
+  it("doesn't count a post that never reaches the AI", async () => {
+    const g = await group(2);
+    const [a, b] = g.people;
+    expect(await begin(g, a, b, "")).toEqual({ status: "invalid_body" });
+    expect(execSql(`select count(*) from private.ai_days where account_id = '${a.id}'`)).toBe("0");
+  });
+});
+
 describe("only our server decides how big news is", () => {
   it("keeps everyone else out", async () => {
     const g = await group(2);
@@ -332,13 +381,14 @@ describe("the right of reply", () => {
     const g = await group(3);
     const [a, b, c] = g.people;
     const id = await post(g, a, b);
-    const ask = (p: Person) => p.call("news_to_answer", { p_news: id });
-    expect([await ask(a), await ask(b), await ask(c)]).toEqual([null, "JAKE SHIPS HALF MARATHON", null]);
+    const ask = (p: Person) => p.call("begin_reply", { p_news: id });
+    const no = { status: "not_allowed" };
+    expect([await ask(a), await ask(b), await ask(c)]).toEqual([no, { status: "ok", headline: "JAKE SHIPS HALF MARATHON" }, no]);
     expect(await say(a, id)).toBe("not_allowed");
     expect(await say(b, id, "x".repeat(141))).toBe("invalid");
     expect(await say(b, id)).toBe("ok");
     expect(await say(b, id, "again")).toBe("already");
-    expect(await ask(b)).toBeNull();
+    expect(await ask(b)).toEqual(no);
     expect((await newsFor(g, c))[0].statement).toBe("It was a 10k.");
   });
 });

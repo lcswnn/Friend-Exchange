@@ -107,7 +107,7 @@ The market factor makes every chart move all day, even in an exchange nobody has
 
 - At the start of each exchange day, every stock gets a target close for the day: a random change between −1% and +1%, plus a gentle pull back toward 1.0 (starting value: pull = −0.1 × ln(market)). The result is clamped to ±1% and to the hard bounds.
 - During the day the stock follows a smooth random path from its open to that target, staying within ±1% of the open the whole time. The path is generated from a seed (stock id + date), so it can be recomputed exactly and never needs to be stored ahead of time.
-- A pg_cron job ticks every 15 minutes (starting value): it moves each stock's `market` to its path's current value and writes a `price_points` row.
+- Every stock ticks every 15 minutes (starting value): its `market` moves to its path's current value and a `price_points` row is written. A pg_cron job runs every minute and does a fifteenth of the exchanges each time, so it never holds up trades across the whole site.
 - With no trades and no news, a stock's day therefore ends anywhere from −1% to +1%, and the pull keeps an idle stock from wandering off over weeks.
 - Ticks have no reason, no notification, and no feed item. They're only what makes the chart and ticker tape move.
 
@@ -140,7 +140,8 @@ Members post news in plain text. A small, cheap AI model turns it into structure
 - **Press release:** a post about yourself. Limit about 2 per day per person.
 - **Tip:** a post about a friend. Limit 5 per day per person (starting value).
 - The poster picks who it's about, so the AI never has to guess.
-- Refused posts don't use up those limits, but nobody can send the AI more than 20 posts a day (starting value).
+- Refused posts don't use up those limits, but nobody can send the AI more than 20 posts a day in one exchange (starting value).
+- The AI also has daily limits of its own, counting posts and replies (starting values): 40 for one person across all their exchanges, and 5,000 for the whole site. Past the second, "The news desk is closed for today." These days are UTC.
 - No news about someone who's frozen or delisted, or who has blocked the poster.
 - The subject gets a notification, so they can reply.
 
@@ -281,7 +282,7 @@ v1 ships in about 2 weeks of evenings: trading in week 1, news and verification 
 
 See CLAUDE.md for the full stack and visual tooling.
 
-- **Database, auth, and realtime:** Supabase. Realtime pushes live prices and the feed. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, and thinning old price points.
+- **Database, auth, and realtime:** Supabase. Open pages ask whether anything changed every 15 seconds, slowing to once a minute while it's quiet, and reload only if it did. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, and thinning old price points.
 - **Frontend:** Next.js (React + TypeScript) on Vercel, mobile-first.
 - **Link preview images:** generated on the server so the preview always shows the current top mover.
 - **AI:** Claude Haiku 5.5 (`claude-haiku-5-5`) called from a Next.js server action, never from the browser.
@@ -308,6 +309,7 @@ See CLAUDE.md for the full stack and visual tooling.
 | votes     | Member × news item: confirm or cap |
 | blocks    | Stock owner × member blocked from trading it |
 | reports   | Reporter, target (caption, news, ticker), reason, status |
+| ai_days   | How many posts and replies the AI read each day, per person and for the whole site |
 
 Everything references account and member ids, never the ticker text, so a ticker change is a one-row update. Stored AI headlines keep their original text.
 

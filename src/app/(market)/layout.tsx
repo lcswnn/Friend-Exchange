@@ -31,6 +31,9 @@ export default function MarketLayout({ children }: { children: ReactNode }) {
 }
 
 async function Market({ children }: { children: ReactNode }) {
+  // Both at once, so the page waits for one trip to the database instead of two.
+  const market = loadMarket();
+  market.catch(() => {}); // Only matters if we get as far as using it.
   const { viewer, account } = await getViewer();
   if (!account) redirect(redirectFor("/home", viewer) ?? "/login");
   if (account.banned) {
@@ -46,7 +49,7 @@ async function Market({ children }: { children: ReactNode }) {
       </Opening>
     );
   }
-  const { me, exchanges } = await loadMarket();
+  const { me, exchanges } = await market;
   if (exchanges.length === 0) {
     return (
       <Opening>

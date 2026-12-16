@@ -33,10 +33,11 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 8. `supabase/migrations/20261216000005_no_backing_yourself.sql` (nobody can back their own stock)
 9. `supabase/migrations/20261216000006_safety.sql` (freezing, blocking, hiding reasons, pile-ons, and reports)
 10. `supabase/migrations/20261216000007_news.sql` (news, votes, and replies)
+11. `supabase/migrations/20261216000008_busy_days.sql` (daily AI limits, and a lighter load when it's busy)
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
-The sixth file turns on `pg_cron`, which runs the 15-minute job. To check it's working, wait for the next quarter hour and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
+The sixth file turns on `pg_cron`, which moves prices. Since the eleventh file it runs every minute, and each exchange gets a turn every 15. To check it's working, wait a minute and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
 
 To change the jokes later, edit the seventh file and run all of it again. It replaces the old list.
 
@@ -64,6 +65,16 @@ Under **Authentication → Emails → Templates**, replace the message body of t
 ## 5. Email delivery
 
 Supabase's built-in sender is for testing only. It sends 2 messages an hour, and only to members of the project's team. Before friends can join, set up custom SMTP (such as Resend) under **Authentication → Emails → SMTP Settings**. It needs a domain.
+
+Then raise the limit under **Authentication → Rate Limits**. With custom SMTP it starts at 30 emails an hour, so the 31st person to sign up in an hour gets an error. Upgrading Supabase doesn't change it.
+
+## 6. Before sharing it widely
+
+- **Email:** a service such as Resend, not a personal Gmail account, which stops at around 100 emails a day. Raise the limit in step 5 too.
+- **Supabase Pro:** the free plan's 5 GB of monthly data transfer is the first thing a busy week uses up. The free 500 MB of storage fills at a few thousand players.
+- **Vercel Pro:** a free site can be paused when it goes over its monthly limits. Set a spend limit under **Settings → Billing**.
+- **Region:** under Vercel's **Settings → Functions**, pick the region closest to the Supabase project's. Every page waits on the database, so this is the biggest thing for speed.
+- **Anthropic:** set a monthly spend limit in the Console. The game's own daily limits are `aiChecksADay` and `siteAiChecksADay` in `src/lib/price-rules.ts` and the newest migration that defines `private.price_rules()`.
 
 ## Reports
 
