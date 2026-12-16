@@ -49,7 +49,7 @@ function StockChart({ stock, range }: { stock: Stock; range: Range }) {
   const [hover, setHover] = useState<number | null>(null);
   const history = useMemo(() => pointsIn(stock.history, range), [stock, range]);
   const change = changeIn(stock.history, range);
-  const color = change >= 0 ? theme.greenInk : theme.redInk;
+  const color = change >= 0 ? theme.green : theme.redInk;
   const height = size && size.w < 520 ? 250 : 340;
 
   const drawn = useMemo(() => {

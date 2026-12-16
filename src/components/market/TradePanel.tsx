@@ -145,7 +145,7 @@ export function TradePanel({ stock }: { stock: Stock }) {
               {side === "back" ? "Back" : "Back out of"} {ticker}
             </span>
           </ActionButton>
-          <p role="status" className="flex-1 basis-56 text-lg leading-snug text-green-ink">
+          <p role="status" className="flex-1 basis-56 text-lg leading-snug text-green">
             {result.notice}
           </p>
         </div>

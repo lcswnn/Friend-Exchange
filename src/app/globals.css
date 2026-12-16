@@ -5,8 +5,7 @@
   --color-paper: #fbf6ea;
   --color-paper-deep: #f3ead3;
   --color-ink: #1a1a1a;
-  --color-green: #3df56b;
-  --color-green-ink: #157a36;
+  --color-green: #22a347;
   --color-red: #e5484d;
   --color-red-ink: #c2262e;
   --font-hand: var(--font-patrick-hand), "Comic Sans MS", system-ui, sans-serif;
@@ -127,4 +126,11 @@ input:autofill {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* The site name. Patrick Hand has no bold, so the browser fakes one, and a thin stroke in the same green thickens it a little more. */
+@utility logo {
+  color: var(--color-green);
+  font-weight: 700;
+  -webkit-text-stroke: 0.018em currentColor;
 }

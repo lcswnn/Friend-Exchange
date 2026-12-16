@@ -9,7 +9,7 @@ import { Paths } from "./Paths";
 type Props = { values: number[]; seed: string; height?: number; color?: string; /** What the chart shows. Leave empty when the numbers are already written next to it. */ label: string; /** Shade under the line. */ area?: boolean };
 
 /** Smooth price line (D3 curve) drawn by hand with Rough.js, with a light hachure area under it. */
-export function RoughChart({ values, seed, height = 72, color = theme.greenInk, label, area: shaded = true }: Props) {
+export function RoughChart({ values, seed, height = 72, color = theme.green, label, area: shaded = true }: Props) {
   const [ref, size] = useSize<HTMLDivElement>();
   const { line, area } = useMemo(() => {
     if (!size) return { line: [], area: [] };

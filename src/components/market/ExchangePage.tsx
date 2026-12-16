@@ -56,7 +56,7 @@ function Invite() {
           Copy invite link
         </ActionButton>
         <p role="status" className="text-lg break-all">
-          {copied === "yes" && <span className="text-green-ink">Copied.</span>}
+          {copied === "yes" && <span className="text-green">Copied.</span>}
           {copied === "failed" && `Copy it from here: ${window.location.origin}${invitePath(exchange.code)}`}
         </p>
       </div>
@@ -89,7 +89,7 @@ function Leaderboard() {
                 </span>
                 <span className="shrink-0 text-right font-mono">
                   <span className="block text-lg font-bold">{chips(s.netWorth)}</span>
-                  <span className={`block text-sm font-bold ${gain >= -0.5 ? "text-green-ink" : "text-red-ink"}`}>{signed(gain)}</span>
+                  <span className={`block text-sm font-bold ${gain >= -0.5 ? "text-green" : "text-red-ink"}`}>{signed(gain)}</span>
                 </span>
               </button>
             </li>

@@ -5,7 +5,7 @@ import { StartCard } from "@/components/account/StartCard";
 import { getViewer } from "@/lib/account";
 import { redirectFor } from "@/lib/routes";
 
-export const metadata: Metadata = { title: "Start an exchange · Backed" };
+export const metadata: Metadata = { title: "Start an exchange · Mutuals" };
 
 export default function StartPage() {
   return (

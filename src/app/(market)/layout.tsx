@@ -66,7 +66,7 @@ function Opening({ children }: { children?: ReactNode }) {
   return (
     <div className="px-4 py-3 sm:px-6">
       <Link href="/home" className="text-3xl leading-none">
-        <span className="text-green-ink">Backed</span>
+        <span className="logo">Mutuals</span>
       </Link>
       <div className="mt-8 flex justify-center">{children}</div>
     </div>

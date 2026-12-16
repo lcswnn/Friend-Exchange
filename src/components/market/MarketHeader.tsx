@@ -29,7 +29,7 @@ export function MarketHeader() {
             space, so the gaps before, between, and after them grow evenly. On phones the tabs get their own row. */}
         <nav aria-label="Main" className="contents shrink-0 items-baseline gap-6 sm:flex">
           <Link href="/home" className="-translate-x-[calc(max(0px,100vw-88rem)*3/8)] text-3xl leading-none">
-            <span className="text-green-ink">Backed</span>
+            <span className="logo">Mutuals</span>
           </Link>
           <div className="order-last -mt-2 -mb-2 -ml-3 flex w-full items-baseline gap-3 sm:order-none sm:m-0 sm:w-auto">
             <Tab href="/feed" label="Feed" unread={unread} className="-translate-x-[calc(max(0px,100vw-88rem)/4)]" />

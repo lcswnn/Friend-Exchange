@@ -17,7 +17,7 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Backed",
+  title: "Mutuals",
   description: "A play-money stock market where your friends are the stocks.",
 };
 

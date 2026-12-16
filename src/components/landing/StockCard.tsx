@@ -27,7 +27,7 @@ export function StockCard({ stock }: { stock: SampleStock }) {
         <RoughChart
           values={stock.history}
           seed={`chart-${stock.ticker}`}
-          color={up ? theme.greenInk : theme.redInk}
+          color={up ? theme.green : theme.redInk}
           label={`${stock.name}'s price ${up ? "rising" : "falling"} to $${stock.price.toFixed(2)}`}
         />
       </div>

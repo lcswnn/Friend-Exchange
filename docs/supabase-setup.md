@@ -46,8 +46,8 @@ Under **Authentication → Emails → Templates**, replace the message body of t
 
 | Template | Subject | Body |
 | --- | --- | --- |
-| Confirm signup | Your Backed code | `supabase/templates/verify.html` |
-| Reset password | Reset your Backed password | `supabase/templates/reset.html` |
+| Confirm signup | Your Mutuals code | `supabase/templates/verify.html` |
+| Reset password | Reset your Mutuals password | `supabase/templates/reset.html` |
 
 ## 5. Email delivery
 

@@ -4,7 +4,7 @@ import { Face } from "./Face";
 import { useMarket } from "./MarketProvider";
 import { Popover } from "./Popover";
 
-const tone = (n: number) => (Math.round(n) >= 0 ? "text-green-ink" : "text-red-ink");
+const tone = (n: number) => (Math.round(n) >= 0 ? "text-green" : "text-red-ink");
 
 /** What you have in this exchange, and how far you've come. */
 export function MoneyStats() {
@@ -45,7 +45,7 @@ export function MoneyChip() {
         <>
           <span className="hidden lg:inline">Your money</span>
           <span className="font-mono font-bold">{chips(netWorth)}</span>
-          {Math.round(allTime) !== 0 && <span className={`hidden font-mono text-sm font-bold sm:inline ${tone(allTime)}`}>{signed(allTime)}</span>}
+          {Math.round(allTime) !== 0 && <span className={`hidden font-mono text-sm font-bold sm:inline ${tone(allTime)} group-hover:text-ink group-focus-visible:text-ink`}>{signed(allTime)}</span>}
         </>
       }
     >

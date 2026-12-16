@@ -39,7 +39,7 @@ export async function drawChatterCard(person: Pick<Stock, "ticker" | "avatar">, 
   paint(ctx, sketchPaths("highlight", ctx.measureText("Street chatter").width + 28, 76, "chatter-card-tag", { fill: theme.green, roughness: 3 }), EDGE - 10, 72);
   write("Street chatter", EDGE + 4, 126, `50px ${hand}`);
   ctx.textAlign = "right";
-  write("Backed", SIZE - EDGE, 126, `58px ${hand}`, theme.greenInk);
+  write("Mutuals", SIZE - EDGE, 126, `58px ${hand}`, theme.green);
   ctx.textAlign = "left";
 
   // The face, cut along its drawn circle
@@ -58,7 +58,7 @@ export async function drawChatterCard(person: Pick<Stock, "ticker" | "avatar">, 
   paint(ctx, circle.filter((p) => p.stroke !== "none"), EDGE, 190);
 
   const up = changePct >= 0;
-  const color = up ? theme.greenInk : theme.redInk;
+  const color = up ? theme.green : theme.redInk;
   write(`$${person.ticker}`, EDGE + across + 50, 328, `700 104px ${mono}`);
   const [tip, base] = up ? [370, 446] : [446, 370];
   paint(ctx, roughPath(`M462,${base} L506,${tip} L550,${base} Z`, "chatter-card-arrow", { stroke: color, fill: color, fillStyle: "solid", strokeWidth: 4 }), 0, 0);

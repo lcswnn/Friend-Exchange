@@ -40,7 +40,7 @@ export function TrendingPanel() {
                     <span className="block px-0.5 font-mono text-sm font-bold">${s.ticker}</span>
                   </span>
                   <span className="w-14 shrink-0">
-                    <RoughChart values={dayShape(s)} seed={`spark-${s.ticker}`} height={34} color={pct >= 0 ? theme.greenInk : theme.redInk} area={false} label="" />
+                    <RoughChart values={dayShape(s)} seed={`spark-${s.ticker}`} height={34} color={pct >= 0 ? theme.green : theme.redInk} area={false} label="" />
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block font-mono font-bold">${priceOf(s).toFixed(2)}</span>

@@ -5,7 +5,7 @@ import { AuthCard } from "@/components/account/AuthCard";
 import { NewPasswordForm, RequestResetForm } from "@/components/account/ResetForm";
 import { pendingEmail } from "@/lib/pending-email";
 
-export const metadata: Metadata = { title: "Reset password · Backed" };
+export const metadata: Metadata = { title: "Reset password · Mutuals" };
 
 export default function ResetPage() {
   return (

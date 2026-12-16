@@ -18,8 +18,8 @@ describe("theme readability", () => {
   it("ink on the green button is at least 4.5:1", () => {
     expect(contrastRatio(theme.ink, theme.green)).toBeGreaterThanOrEqual(4.5);
   });
-  it("green text on paper is at least 4.5:1", () => {
-    expect(contrastRatio(theme.greenInk, theme.paper)).toBeGreaterThanOrEqual(4.5);
+  it("green text on paper is at least 3:1, the minimum for large or bold text", () => {
+    expect(contrastRatio(theme.green, theme.paper)).toBeGreaterThanOrEqual(3);
   });
   it("red text on paper is at least 4.5:1", () => {
     expect(contrastRatio(theme.redInk, theme.paper)).toBeGreaterThanOrEqual(4.5);

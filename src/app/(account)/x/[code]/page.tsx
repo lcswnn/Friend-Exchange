@@ -8,7 +8,7 @@ import { loadTeaser } from "@/lib/load-market";
 import { priceRules } from "@/lib/price-rules";
 
 export const metadata: Metadata = {
-  title: "You're invited · Backed",
+  title: "You're invited · Mutuals",
   description: "A play-money stock market where your friends are the stocks.",
   // Invite links are secret, so search engines should never list one.
   robots: { index: false },

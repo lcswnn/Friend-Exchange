@@ -81,7 +81,7 @@ export function TheMath() {
             className="flex flex-col p-5"
           >
             <h3 className="text-3xl">{f.name}</h3>
-            <p className="font-mono text-sm text-green-ink">{f.tag}</p>
+            <p className="font-mono text-sm font-bold text-green">{f.tag}</p>
             <p className="mt-3 mb-4 text-lg leading-snug">{f.body}</p>
             <p className="mt-auto font-mono text-2xl font-bold">{f.value}</p>
             <p className="text-lg leading-snug">{f.why}</p>
@@ -90,7 +90,7 @@ export function TheMath() {
       </ul>
       <p className="mt-8 text-center text-2xl">
         So <span className="font-mono font-bold">${jake.ticker}</span> trades at{" "}
-        <span className="font-mono font-bold text-green-ink">
+        <span className="font-mono font-bold text-green">
           ${jake.price.toFixed(2)}
         </span>
       </p>
@@ -139,7 +139,7 @@ export function TheMath() {
                 {tiers.map((t) => (
                   <tr key={t.tier} className="border-t border-ink/15">
                     <td className="py-1.5 font-hand text-xl">{t.tier}</td>
-                    <td className="py-1.5 font-bold text-green-ink">{up(t.up)}</td>
+                    <td className="py-1.5 font-bold text-green">{up(t.up)}</td>
                     <td className="py-1.5 font-bold text-red-ink">{down(t.down)}</td>
                   </tr>
                 ))}

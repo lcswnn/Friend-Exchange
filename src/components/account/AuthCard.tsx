@@ -20,7 +20,7 @@ export function AuthCard({ title, intro, seed, children }: { title: string; intr
 /** A message about the whole form, such as a wrong password. Announced to screen readers. */
 export function FormMessage({ error, notice }: { error?: string; notice?: string }) {
   return (
-    <p aria-live="polite" className={`text-center text-lg leading-snug empty:hidden ${error ? "text-red-ink" : "text-green-ink"}`}>
+    <p aria-live="polite" className={`text-center text-lg leading-snug empty:hidden ${error ? "text-red-ink" : "text-green"}`}>
       {error ?? notice}
     </p>
   );

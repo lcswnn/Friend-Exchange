@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthCard } from "@/components/account/AuthCard";
 import { LoginForm } from "@/components/account/LoginForm";
 
-export const metadata: Metadata = { title: "Log in · Backed" };
+export const metadata: Metadata = { title: "Log in · Mutuals" };
 
 export default function LoginPage() {
   return (

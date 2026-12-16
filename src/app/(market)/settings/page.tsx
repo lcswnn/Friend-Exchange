@@ -6,7 +6,7 @@ import { TickerSettings } from "@/components/account/TickerSettings";
 import { getViewer } from "@/lib/account";
 import { daysUntilTickerChange } from "@/lib/account-rules";
 
-export const metadata: Metadata = { title: "Settings | Backed" };
+export const metadata: Metadata = { title: "Settings | Mutuals" };
 
 export default function SettingsPage() {
   return (
