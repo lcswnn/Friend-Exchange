@@ -19,7 +19,7 @@ export type Stock = {
   note?: { minutesAgo: number; text: string };
   /** How many members hold shares. */
   backers: number;
-  /** How many of their shares people hold, out of `priceRules.sharesPerStock`. */
+  /** How many of their shares people hold. There's no limit: the pool always has more. */
   sharesOut: number;
   /** How their props have gone. */
   record: PickRecord;
@@ -37,8 +37,12 @@ export type Stock = {
   captionsHidden: boolean;
   /** They've blocked you from trading them. */
   blocksMe: boolean;
-  /** True while there's hype left from trading to fade away. */
+  /** True while trading has the price away from where the market has it. The pool drifts back, so it cools off. */
   cooling: boolean;
+  /** How far trading has the price from where the market has it: 0.05 is 5% above. */
+  premium: number;
+  /** How much the stock swings in a day, from the market engine: 0.04 is about 4%. */
+  volatility: number;
   /** Chips plus what their shares would sell for. */
   netWorth: number;
 };
@@ -59,7 +63,8 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
       invested?: boolean;
     }
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; /** Shares they were left with. Unknown for old trades. */ held?: number; caption?: string; /** Only on your own trades: your reason isn't showing to anyone else. */ captionState?: "waiting" | "refused" | "unchecked" }
-  | { kind: "chatter"; text: string; changePct: number }
+  /** A market event: its kind's name, like "Momentum surge", and a Street chatter joke for a reason. */
+  | { kind: "chatter"; text: string; changePct: number; title: string; event: string }
   /** How someone's props went. */
   | { kind: "props"; hits: number; legs: number; changePct: number }
   /** A season ended. about is the winner. */
@@ -72,7 +77,18 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
 );
 
 /** Something in the bell, always about you: Street chatter, several people backing out of you at once, news a friend posted, a fine for news that was called cap, or what you got back when someone you were backing deleted their account. */
-export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; /** The headline. */ text: string });
+export type Notice = { key: string; minutesAgo: number; read: boolean } & ({ kind: "chatter"; text: string; changePct: number; title?: string } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; /** The headline. */ text: string });
+
+/** One of your own trades, and how it filled. Only you see these. */
+export type MyTrade = {
+  key: string; about: string; side: "back" | "out"; shares: number; minutesAgo: number;
+  /** All the chips that changed hands, fee included. */
+  chips: number; fee: number; avgPrice: number;
+  /** Missing on trades from before the pool. */
+  priceBefore: number | null; priceAfter: number | null; impact: number | null;
+  /** On a sale: what it paid, less what the shares had cost. */
+  realized: number | null;
+};
 
 /** Everything one member sees in one exchange. */
 export type Exchange = {
@@ -85,6 +101,10 @@ export type Exchange = {
   members: Stock[];
   chips: number;
   holdings: Holding[];
+  /** Profit or loss this season from shares already sold. */
+  realized: number;
+  /** Newest first. */
+  myTrades: MyTrade[];
   /** Chips on props that aren't settled yet. */
   riding: number;
   /** Minutes until trading opens. Null while it's open. */
@@ -107,8 +127,19 @@ export type Exchange = {
 
 export const DAY = 24 * 60;
 
-export const RANGES = { "1D": DAY, "1W": 7 * DAY, All: Infinity } as const;
+export const RANGES = { "1H": 60, "24H": DAY, "7D": 7 * DAY, "1M": 30 * DAY, All: Infinity } as const;
 export type Range = keyof typeof RANGES;
+/** Ranges the page already has every point for. The longer ones are asked for when picked, in whole days (null is everything). */
+export const LIVE_RANGES: Range[] = ["1H", "24H"];
+export const RANGE_DAYS: Record<Range, number | null> = { "1H": 1, "24H": 1, "7D": 7, "1M": 30, All: null };
+
+/** How a stock's volatility feels. */
+export function mood(volatility: number): "Calm" | "Steady" | "Jumpy" | "Wild" {
+  if (volatility < 0.03) return "Calm";
+  if (volatility < 0.045) return "Steady";
+  if (volatility < 0.08) return "Jumpy";
+  return "Wild";
+}
 
 export const priceOf = (s: Stock) => s.history[s.history.length - 1].price;
 
@@ -120,7 +151,7 @@ export function pointsIn(history: PricePoint[], range: Range): PricePoint[] {
 
 /** About `count` prices spread across a day, always ending on the current one. For thumbnail charts. */
 export function dayShape(s: Stock, count = 10): number[] {
-  const day = pointsIn(s.history, "1D");
+  const day = pointsIn(s.history, "24H");
   const step = Math.max(1, Math.ceil(day.length / count));
   return day.filter((_, i) => (day.length - 1 - i) % step === 0).map((p) => p.price);
 }
@@ -131,14 +162,14 @@ export function changeIn(history: PricePoint[], range: Range): number {
   return (points[points.length - 1].price / points[0].price - 1) * 100;
 }
 
-export const dayChange = (s: Stock) => changeIn(s.history, "1D");
+export const dayChange = (s: Stock) => changeIn(s.history, "24H");
 
 /** Day moves worth a feed post, in percent. */
 export const BIG_MOVES = [5, 10, 20, 30];
 
 /** Each time today's price first got past a big-move mark, up or down. A jump past two marks at once counts once. */
 export function bigMoves(history: PricePoint[]): { minutesAgo: number; changePct: number; price: number }[] {
-  const [open, ...rest] = pointsIn(history, "1D");
+  const [open, ...rest] = pointsIn(history, "24H");
   const passed = { up: 0, down: 0 };
   return rest.flatMap(({ minutesAgo, price }) => {
     const changePct = (price / open.price - 1) * 100;
@@ -156,10 +187,11 @@ export function unreadIn(feed: FeedItem[], seen: number, me: string): number {
   return feed.filter((item) => item.minutesAgo < seen && !mine(item)).length;
 }
 
-/** The newest thing worth pointing to on someone's chart from the past day: props or gossip that moved the price, or Street chatter. */
+/** The newest thing worth pointing to on someone's chart from the past day: props or gossip that moved the price, or a market event. */
 export function lastEvent(id: string, feed: FeedItem[]): Stock["note"] {
   const item = feed.find((i) => i.about === id && i.minutesAgo <= DAY && (i.kind === "chatter" || ((i.kind === "news" || i.kind === "props") && i.changePct !== 0)));
-  return item && { minutesAgo: item.minutesAgo, text: item.kind === "news" ? "Gossip" : item.kind === "props" ? "Props" : "Street chatter" };
+  if (!item) return undefined;
+  return { minutesAgo: item.minutesAgo, text: item.kind === "news" ? "Gossip" : item.kind === "chatter" ? item.title : "Props" };
 }
 
 /** The newest Street chatter about someone in the past day. */
@@ -184,10 +216,15 @@ export function whyMoved(stock: Stock, feed: FeedItem[]): string {
   else if (back) reasons.push(`${count(back)} backed ${stock.name} in the past day.`);
   else if (out) reasons.push(`${count(out)} backed out of ${stock.name} in the past day.`);
   const chatter = lastChatter(stock.id, feed);
-  if (chatter) reasons.push(`Street chatter moved ${stock.name} ${chatter.changePct >= 0 ? "up" : "down"} ${Math.abs(chatter.changePct).toFixed(1)}%.`);
+  if (chatter) reasons.push(`${chatter.title}: Street chatter moved ${stock.name} ${chatter.changePct >= 0 ? "up" : "down"} ${Math.abs(chatter.changePct).toFixed(1)}%.`);
   if (reasons.length) return reasons.join(" ");
-  if (stock.cooling) return `Cooling off. Nobody has backed ${stock.name} in the past day.`;
-  return `Quiet. Nobody has traded ${stock.name} in the past day, so the price is just drifting.`;
+  if (stock.cooling) {
+    const gap = `${Math.abs(stock.premium * 100).toFixed(1)}%`;
+    return stock.premium > 0
+      ? `Cooling off. Backing has ${stock.name} ${gap} above where the market has them, and nobody has backed them in the past day, so that's slowly fading.`
+      : `Recovering. Backing out left ${stock.name} ${gap} below where the market has them, and that's slowly filling back in.`;
+  }
+  return `Quiet. Nobody has traded ${stock.name} in the past day, so the price is just drifting with the market.`;
 }
 
 /** Everyone but you, biggest move today first, in either direction. */
@@ -200,8 +237,8 @@ export function trending(exchange: Exchange, me: string, count = 5): Stock[] {
 
 /** A big holding someone just reached with a trade, like "a third". Null if this trade didn't get them there. */
 export function bigHolding(held: number, bought: number): string | null {
-  const part = (held / priceRules.sharesPerStock) * 100;
-  const before = ((held - bought) / priceRules.sharesPerStock) * 100;
+  const part = (held / priceRules.personShares) * 100;
+  const before = ((held - bought) / priceRules.personShares) * 100;
   for (const [mark, words] of [[33, "a third"], [25, "a quarter"], [10, "a tenth"]] as const) if (part >= mark && before < mark) return words;
   return null;
 }
@@ -209,15 +246,17 @@ export function bigHolding(held: number, bought: number): string | null {
 /** Everyone in the exchange, richest first. */
 export const leaderboard = (exchange: Exchange): Stock[] => [...exchange.members].sort((a, b) => b.netWorth - a.netWorth);
 
-/** Net worth = chips, plus any riding on props, plus what your shares would sell for. */
+/** Net worth = chips, plus any riding on props, plus what your shares would sell for. Profit and loss is this season's. */
 export function money(exchange: Exchange) {
   const backing = exchange.holdings.flatMap((h) => {
     const stock = exchange.members.find((s) => s.id === h.id);
-    return stock ? [{ ...h, stock, gain: h.value - h.paid }] : [];
+    return stock ? [{ ...h, stock, gain: h.value - h.paid, avgCost: h.paid / h.shares }] : [];
   });
   const invested = backing.reduce((total, b) => total + b.value, 0);
   const netWorth = exchange.chips + exchange.riding + invested;
-  return { backing, invested, netWorth, allTime: netWorth - priceRules.startChips };
+  /** What your shares would gain or lose if you sold them all now, fee and price impact included. */
+  const unrealized = backing.reduce((total, b) => total + b.gain, 0);
+  return { backing, invested, netWorth, allTime: netWorth - priceRules.startChips, realized: exchange.realized, unrealized };
 }
 
 /** All that's shown of someone who isn't in an exchange with you. */

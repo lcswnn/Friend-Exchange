@@ -21,12 +21,12 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Who can list a stock  | Only yourself. Anyone can delist themselves at any time          |
 | Buying your own stock | Not allowed for now, so nobody can pump their own price. Anyone who already holds their own shares can still back out |
 | Trading hours         | 8am to 8pm in the exchange's time zone, every day (starting values) |
-| Shares                | 100 of each person, and one friend can have at most 33 (starting values) |
+| Shares                | Bought from and sold to a pool for each person (constant product, x × y = k). No fixed number and no cap per friend; each share costs more than the last, and every trade pays a 0.5% fee (starting values) |
 | Props                 | Three yes/no questions a day from real Kalshi markets, the same for everyone. Bets pay chips at the question's odds, and how you do moves your own stock |
 | Seasons               | Weekly. Each ends Sunday at 8pm exchange time, crowns the richest, badges last place, and resets chips, holdings, and prices |
 | Trade captions        | Optional one-line reason on any trade                            |
 | Currency              | Play chips only. Never bought, sold, or cashed out               |
-| What moves price      | Fundamentals (props and gossip) × Hype (trading) × Market (built-in daily ticks and Street chatter) |
+| What moves price      | Reference price = Fundamentals (props and gossip) × Market (the built-in market engine). The pool trades around it, so Price = Reference × Hype (trading) |
 | Direction of moves    | Up-moves larger than down-moves                                  |
 | Gossip input          | Free text about a friend, never about yourself, one post a day. Classified by a cheap AI model |
 | Who sets the numbers  | The AI only picks a category and tier. Game rules set the % move |
@@ -41,8 +41,8 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it. Delete your account (see Safety and tone) |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
 | AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by structured outputs and re-checked with Zod |
-| Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
-| Street chatter        | One bigger random move a day (1–2% either way) from made-up market traders. Each has a funny template reason, notifies the ticker owner, shows in the feed, and can be shared as a card |
+| Market engine         | Every listed stock takes a small random step every 2 minutes, even with nobody trading, sized by its own volatility, with no reason shown |
+| Street chatter        | About 6 random events a day per stock in trading hours (most 0.5–2%, now and then up to 10%), each with a kind such as "Momentum surge" and a funny template reason from made-up traders. Shows in the feed, notifies the ticker owner on moves of 2% or more, and can be shared as a card |
 
 ## Core loop (v1)
 
@@ -76,10 +76,11 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 ## Price model
 
-A stock's price is its fundamentals times its hype times its market factor. Fundamentals change only with props and gossip, hype changes only with trading, and the market factor changes only through the built-in daily ticks and Street chatter, so charts keep moving even when nobody is playing.
+Each stock has two prices. The **reference price** is fundamentals times the market factor: what props, gossip, and the built-in market say the person is worth. The **market price** is what people actually trade at. It comes from a pool that trading pushes away from the reference price and that drifts back when nobody trades. Fundamentals change only with props and gossip, the market factor only through the built-in market engine, and the pool only with trading, so charts keep moving even when nobody is playing. The full math is in `docs/market-engine.md`.
 
 ```latex
-Price = Fundamentals \times Hype \times Market
+Reference = Fundamentals \times Market
+Price = Reference \times Hype, \quad Hype = \left(\frac{depth}{pool}\right)^2
 ```
 
 ### Fundamentals (props and gossip)
@@ -90,50 +91,52 @@ Price = Fundamentals \times Hype \times Market
 - Fundamentals persist. They do not decay.
 - **Floor: $1** (10% of IPO). Below $5 the stock shows a "penny stock" badge, meant as a joke, not a shame.
 
-### Hype (trading)
+### Hype (the pool)
 
-- Starts at 1.0 at IPO.
-- Hype is a **stored number** on each stock, not a function of shares outstanding.
-- There are 100 shares of each stock, and one member can have at most 33 (starting values). Anyone who had more before this rule keeps them but can't add to them.
-- Trading is open 8am to 8pm in the exchange's time zone. Outside that, nobody can back or back out. Delisting, blocking, and deleting an account still cash people out at any hour.
-- Each share bought raises hype by a fixed step, and each share sold lowers it by the same step. The cost of an order is integrated across its shares, so each share costs a little more than the last and big orders cost more per share. Starting value: a step of 1/100 per share, so 5 shares moves a $10 stock to $10.50. (The prototype's 1/20 paused trading after only 9 shares.)
-- Hype never drops below 1.0, so trading alone can't push a stock under fundamentals × market. Once hype is at 1.0, further sells execute at fundamentals × market.
-- When nobody trades a stock, its hype drifts back toward 1.0. Starting value: the extra hype (hype − 1.0) halves every 3 days.
-- Decay is computed **lazily** from `hype` and `hype_updated_at`, both inside the trade function and in a read view. Pricing needs no cron job.
-- Why the drift matters: without it, whoever buys first always wins. With it, hype that isn't backed by news fades, and real news holds. Holders can lose chips by waiting, so the UI should explain it ("hype cooling off").
+- Each stock has a constant-product pool (x × y = k) of virtual shares and chips that belong to nobody. Its depth is 1,000 shares (starting value). At rest the pool holds all 1,000 and hype is 1, so the market price equals the reference price.
+- Backing takes shares out of the pool and selling puts them back. Hype is (depth ÷ shares left in the pool)², so each share costs a little more than the last and big orders cost more per share. Starting values: 1 share moves a stock 0.2%, 10 shares 2%, 50 shares 11%, and a whole 1,000-chip balance buys about 90 shares.
+- There's no fixed number of shares and no cap per friend: the pool always has shares to sell and chips to pay. A buy that would take the pool below 10% of its depth is refused ("too big"). The feed's "a tenth, a quarter, a third of you" jokes still count against 100 shares, just for the joke.
+- Every trade pays a 0.5% fee that goes to nobody, so buying and selling straight back always loses a little (starting value).
+- Trades fill at the pool's price when they run, never at the price the browser showed. An order whose total moved more than 2% since the estimate is refused, and the new estimate is shown (starting value). Each order carries a key, so a retried request never trades twice.
+- Trading is open 8am to 8pm in the exchange's time zone. Outside that, nobody can back or back out. Delisting, blocking, and deleting an account still cash people out at any hour, through the pool, with no fee.
+- **Re-anchoring:** when the reference price moves (props, gossip, the market engine), the market price moves by the same percentage, and whatever hype trading built up carries over. Nobody's chips or shares change, and no move is applied twice.
+- **Cooling off:** when nobody trades, shares drift back into the pool, halving the gap every 3 days (starting value), so hype fades back toward 1. Without it, whoever buys first always wins. With it, hype that isn't backed by news fades, and real news holds. Holders can lose chips by waiting, so the UI explains it ("cooling off"). Selling more than was bought since can leave hype below 1 for a while; it fills back in the same way.
+- Your average cost, profit on shares you've sold, and what you'd make selling the rest right now (fee and price impact included) show on your money panel and profile.
 
-### Market factor (built in, no players needed)
+### Market factor (the market engine)
 
-The market factor makes every chart move all day, even in an exchange nobody has opened in a week. It is driven by two separate things: small daily ticks with no reason, and one bigger Street chatter move a day with a funny reason. All numbers below are starting values for the config file.
+The market factor makes every chart move all day, even in an exchange nobody has opened in a week. The engine moves it in small random steps every few minutes, and now and then with a bigger event that comes with a funny reason. All numbers below are starting values for the config file.
 
-- Starts at 1.0 at IPO. It is a stored number on each stock (`market`).
-- **Hard bounds: 0.90 to 1.10.** Ticks and Street chatter together can never move a stock more than 10% away from what news and trading made it, so the built-in market can't outweigh real friends.
-- It runs on every listed stock, whether or not friends are trading it. Real trades and news stack on top. It pauses while a stock is frozen or halted, and stops when a stock is delisted.
+- Starts at 1.0 at IPO and each season. It is a stored number on each stock (`market`).
+- **Hard bounds: 0.5 to 2.** The engine can never move a stock more than this far from what props and gossip made it. A gentle pull back toward 1.0 keeps idle stocks from wandering off over weeks.
+- It runs on every listed stock, whether or not friends are trading it. Trades and news stack on top. It pauses while a stock is frozen or halted, and stops when a stock is delisted.
+- A pg_cron job runs every minute. Each exchange takes its turn every 2 minutes, spread out so it never holds up trades across the whole site. It's safe to run twice or after an outage: a stock only moves for the time since its last step, at most an hour's worth at once.
 
-#### Daily ticks (±1%, no reason)
+#### Steps (every 2 minutes, no reason)
 
-- At the start of each exchange day, every stock gets a target close for the day: a random change between −1% and +1%, plus a gentle pull back toward 1.0 (starting value: pull = −0.1 × ln(market)). The result is clamped to ±1% and to the hard bounds.
-- During the day the stock follows a smooth random path from its open to that target, staying within ±1% of the open the whole time. The path is generated from a seed (stock id + date), so it can be recomputed exactly and never needs to be stored ahead of time.
-- Every stock ticks every 15 minutes (starting value): its `market` moves to its path's current value and a `price_points` row is written. A pg_cron job runs every minute and does a fifteenth of the exchanges each time, so it never holds up trades across the whole site.
-- With no trades and no news, a stock's day therefore ends anywhere from −1% to +1%, and the pull keeps an idle stock from wandering off over weeks.
-- Ticks have no reason, no notification, and no feed item. They're only what makes the chart and ticker tape move.
+- Every stock takes a small random step every 2 minutes, day and night. Nights are calmer (40% of the daytime size).
+- Each person's stock has its own volatility, picked at listing (2% to 6% a day), so some friends are calm and some are jumpy. The dashboard shows it as Calm, Steady, Jumpy, or Wild.
+- Momentum from events makes a stock tend to keep going the same way for a few hours, then fade.
+- Steps have no reason, no notification, and no feed item. They're only what makes the chart and ticker tape move.
 
-#### Street chatter (random big moves with a funny reason)
+#### Street chatter (events with a funny reason)
 
-- Once per exchange day, every eligible stock gets a Street chatter event, at a random time between 8am and 8pm exchange time.
-- **Size:** a random 1% to 2% move, up or down 50/50, applied instantly to `market`. If the move would cross the hard bounds, it flips direction (or shrinks). The rest of the day's tick path continues from the new level. The pull toward 1.0 fades the move over the following days.
+- During trading hours, each stock gets about 6 Street chatter events a day, at random times. An exchange gets at most about 40 a day in total, so a group of 2–3 sees one every half hour or so and a big group isn't flooded.
+- **Size:** small (0.5–2%, 70% of events), medium (2–5%, 25%), or large (5–10%, 5%), a little bigger on jumpy stocks and never more than 12%.
+- **Direction:** 50/50, tilted toward the stock's momentum and back toward 1.0 when it has wandered off. Down moves are a bit smaller than up moves. A move that would cross the hard bounds goes the other way.
+- **Kind:** each event is a momentum surge, loss of confidence, market correction, unexpected comeback, temporary hype, volatility spike, or positive or negative outlook. The kind shows next to the reason and decides what happens next: surges keep a run going, corrections and comebacks turn it around, and volatility spikes make the stock jumpier for a few hours.
 - **Reason:** a line picked from a **template library** of fill-in-the-blank lines (drafted with AI once, approved by the owner, shipped as a file in the repo: `supabase/migrations/20261216000004_chatter_lines.sql`). It starts with about 40 lines and 30 each of traders and cities, and can grow to a few hundred. An exchange doesn't see a line again until it has had all the others for that direction. Blanks are things like a made-up trader, a city, a share count, the ticker, and the % move. Example: "A retired dentist in Tampa dumped 40 shares of $JAKE after mistaking it for a crypto coin." There is no AI call at runtime.
 - **Template rules:** the joke is always about the made-up trader's silly reason, never about the real person. No templates touch the blocked topics, or the person's looks, life, or traits. The share counts are fiction and never change anyone's holdings.
-- **Who sees it:** the ticker owner gets an in-app notification (a bell with unread count; push notifications stay cut from v1). The event also appears in the exchange feed with a "Street chatter" tag, styled clearly differently from friends' trades and never attributed to a member.
+- **Who sees it:** every event appears in the exchange feed with a "Street chatter" tag, styled clearly differently from friends' trades and never attributed to a member. The ticker owner gets an in-app notification (a bell with unread count; push notifications stay cut from v1) for moves of 2% or more.
 - **Sharing:** every event can be shared as a Street chatter card (see Share moments), and the closing-bell card includes the day's best one.
 - Street chatter does not count toward the daily gossip cap. Its price move counts toward the 40% circuit-breaker swing like any other move.
 
 ### Price history
 
-- A `price_points` row is written on every trade, every day of props that moves someone, the start of every season, every gossip move (including reversals and fines), every Street chatter event, and every 15-minute tick.
-- Rows older than 7 days are thinned to one per hour (keeping trade, news, and Street chatter rows), so the table stays small.
-- Charts start over with each season.
-- Charts read only from `price_points`. The browser never re-implements the price formula.
+- A `price_points` row is written on every trade, every day of props that moves someone, the start of every season, every gossip move (including reversals and fines), every Street chatter event, and every 2-minute step. Each row keeps the market price, the reference price, and what made them.
+- Ticks older than a day are thinned to one every 15 minutes, and older than 7 days to one an hour, keeping every row with a cause, so the table stays small.
+- Charts have 1H, 24H, 7D, 1M, and All ranges. 1H and 24H start over with each season. The longer ranges reach back across seasons, showing each reset to $10.
+- Charts read only from `price_points`. The browser never re-implements the price formula; the smooth drawn curve is only how it looks.
 
 ### Guardrails
 
@@ -345,7 +348,7 @@ See CLAUDE.md for the full stack and visual tooling.
 
 ### Schedule
 
-- [ ] **Week 1:** accounts (email + password, verification email, password reset, custom SMTP), ticker claim and avatar editor, create exchange, join and IPO, chips, buy and sell, bonding curve, hype decay, market factor with daily ticks, price history, feed with captions, leaderboard
+- [ ] **Week 1:** accounts (email + password, verification email, password reset, custom SMTP), ticker claim and avatar editor, create exchange, join and IPO, chips, buy and sell, pool pricing and cooling off, the market engine, price history, feed with captions, leaderboard
 - [ ] **Week 2:** news posting, AI classifier and headlines, confirm and dispute, tier math, Street chatter (template library, notifications bell, feed items, card), link preview image, closing-bell card, craft details
 
 ### Starting data model (to refine)
@@ -355,17 +358,17 @@ See CLAUDE.md for the full stack and visual tooling.
 | accounts  | One per signed-in person (id = auth user id): display name, ticker (unique, case-insensitive), ticker_changed_at, avatar options JSON, banned |
 | ticker_reservations | Tickers given up in a ticker change, held for 30 days before anyone else can claim them |
 | exchanges | One per group chat: id, name, time zone, trading hours, season number and when it started, created_at |
-| members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until, and where today's tick path is (day, open, part) |
-| holdings  | Member × stock (another member in the same exchange): shares owned |
-| trades    | Member, stock, side, shares, price, shares left afterwards, optional caption and whether it passed its check, time |
-| price_points | Stock, time, price, fundamentals, hype, market, reason (trade, props, news, reversal, fine, tick, street chatter, season) |
+| members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, market, the pool (depth, shares left), volatility, momentum, when the engine last stepped it, halted_until, and the reference and market prices worked out from those |
+| holdings  | Member × stock (another member in the same exchange): shares owned and what was paid for them |
+| trades    | Member, stock, side, shares, chips, fee, average price, price before and after, impact, profit on a sale, shares left afterwards, optional caption and whether it passed its check, the order's key, time |
+| price_points | Stock, time, price, reference price, fundamentals, market, pool shares, reason (trade, props, news, reversal, fine, tick, event, season) |
 | prop_days | One per Eastern day: when it opens, locks, and gives up on a result |
 | props     | A day's questions: kind, wording, who decides it, chance of yes, Kalshi's markets, result |
 | slips     | Member × day: chips on each pick, and once settled, hits, chips paid, and how far it moved their stock |
 | picks     | Member × prop: yes or no, and the chance of that side |
 | seasons   | Exchange, number, started, ended |
 | season_results | Season × member: place, net worth, closing price, badge |
-| market_events | Street chatter: stock, time, % move (negative is down), template line, rendered text |
+| market_events | Street chatter: stock, time, kind, title, size, % move (negative is down), reference price before and after, template line, rendered text |
 | notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
 | news      | Gossip: poster, stock, raw text, AI output, tier, direction, status, shares the poster had, expires_at, time |
 | votes     | Member × news item: confirm or cap |
@@ -423,7 +426,7 @@ Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 - [x] Frontend framework: Next.js on Vercel
 - [x] AI model: Claude Haiku 5.5 from a Next.js server action
 - [x] Fundamentals floor: $1, with a "penny stock" badge below $5
-- [ ] Final tier percentages, the hype step, and the hype half-life (starting values set; tune after real play)
+- [ ] Final tier percentages, the pool depth, the trading fee, and the cooling-off half-life (starting values set; tune after real play)
 - [x] Circuit-breaker halt: 1 hour (starting value)
 - [x] Confirmations: 2, or 1 when only 1–2 eligible voters exist
 - [x] News voting window: 24 hours (starting value)
@@ -433,5 +436,5 @@ Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 - [ ] Props tuning: bet sizes, the 2% a pick, the sweep, and the +15% / −8% limits are starting values.
 - [ ] Kalshi's terms for using its public data: read them before a public launch.
 - [ ] A daily music question. Kalshi has none, so it would need another source and our own odds.
-- [ ] Street chatter tuning: once a day, 1–2% size, and a 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
+- [ ] Market engine tuning: steps every 2 minutes, about 6 Street chatter events a stock a day (40 an exchange), their sizes, and the 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
 - [ ] Approve the Street chatter template library. A first 40 lines are drafted. At one a day per person, a group sees repeats within days, so add more soon

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { avatarFromSeed } from "./avatar";
-import { DAY, ago, bigHolding, bigMoves, changeIn, chips, friendState, leaderboard, money, peopleIn, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
+import { DAY, ago, bigHolding, bigMoves, changeIn, chips, friendState, leaderboard, money, mood, peopleIn, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
 
 const ME = "me";
 
@@ -22,10 +22,12 @@ const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
   captionsHidden: false,
   blocksMe: false,
   cooling: false,
+  premium: 0,
+  volatility: 0.04,
   netWorth: 1_000,
   ...more,
 });
-const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, owned: false, members, chips: 1_000, holdings: [], riding: 0, opensIn: null, openHour: 8, closeHour: 20, season: { number: 1, endsIn: DAY }, seasons: [], props: [], feed: [], feedSeen: 0, notices: [], blocked: [] });
+const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, owned: false, members, chips: 1_000, holdings: [], riding: 0, opensIn: null, openHour: 8, closeHour: 20, season: { number: 1, endsIn: DAY }, seasons: [], props: [], feed: [], feedSeen: 0, notices: [], blocked: [], realized: 0, myTrades: [] });
 
 const group = exchange("g1", "Group 1", [stock(ME, 12, { name: "Lucas", ticker: "GINJA" }), stock("jake", 14), stock("maya", 10.2), stock("theo", 8), stock("priya", 11)]);
 const league = exchange("g2", "Group 2", [stock(ME, 10, { name: "Lucas", ticker: "GINJA" }), stock("sam", 11), stock("jake", 10)]);
@@ -37,23 +39,31 @@ const trade = (who: string, about = "jake", more: Partial<{ side: "back" | "out"
 });
 
 const chatter = (changePct: number, more: Partial<{ about: string; minutesAgo: number }> = {}): FeedItem => ({
-  kind: "chatter", key: `c${n++}`, minutesAgo: 5, about: "jake", text: "A beekeeper in Reno sneezed.", changePct, ...more,
+  kind: "chatter", key: `c${n++}`, minutesAgo: 5, about: "jake", title: "Momentum surge", event: "momentum", text: "A beekeeper in Reno sneezed.", changePct, ...more,
 });
 
 describe("price history", () => {
   const history = [{ minutesAgo: 10 * DAY, price: 10 }, { minutesAgo: 2 * DAY, price: 11 }, { minutesAgo: 60, price: 12 }, { minutesAgo: 0, price: 13.2 }];
   it("starts a range from the last price before it", () => {
-    expect(pointsIn(history, "1D").map((p) => p.price)).toEqual([11, 12, 13.2]);
+    expect(pointsIn(history, "24H").map((p) => p.price)).toEqual([11, 12, 13.2]);
     expect(pointsIn(history, "All")).toHaveLength(4);
   });
   it("measures change from the start of the range", () => {
-    expect(changeIn(history, "1D")).toBeCloseTo(20);
+    expect(changeIn(history, "24H")).toBeCloseTo(20);
     expect(changeIn(history, "All")).toBeCloseTo(32);
+  });
+  it("shows the past hour", () => {
+    expect(pointsIn(history, "1H").map((p) => p.price)).toEqual([12, 13.2]);
+    expect(changeIn(history, "1H")).toBeCloseTo(10);
+    expect(pointsIn(history, "7D").map((p) => p.price)).toEqual([10, 11, 12, 13.2]);
+  });
+  it("puts a word on how much a stock swings", () => {
+    expect([0.02, 0.04, 0.06, 0.12].map(mood)).toEqual(["Calm", "Steady", "Jumpy", "Wild"]);
   });
   it("copes with a stock listed a moment ago", () => {
     const fresh = [{ minutesAgo: 0, price: 10 }];
-    expect(pointsIn(fresh, "1D")).toEqual(fresh);
-    expect(changeIn(fresh, "1D")).toBe(0);
+    expect(pointsIn(fresh, "24H")).toEqual(fresh);
+    expect(changeIn(fresh, "24H")).toBe(0);
   });
 });
 
@@ -90,14 +100,15 @@ describe("why a price moved", () => {
     expect(whyMoved(jake, [trade("theo", "jake", { side: "out" })])).toBe("1 person backed out of Jake in the past day.");
   });
   it("explains a price that slips with nobody trading", () => {
-    expect(whyMoved(stock("theo", 9.8, { cooling: true }), [])).toBe("Cooling off. Nobody has backed Theo in the past day.");
+    expect(whyMoved(stock("theo", 9.8, { cooling: true, premium: 0.02 }), [])).toBe("Cooling off. Backing has Theo 2.0% above where the market has them, and nobody has backed them in the past day, so that's slowly fading.");
+    expect(whyMoved(stock("theo", 9.8, { cooling: true, premium: -0.03 }), [])).toBe("Recovering. Backing out left Theo 3.0% below where the market has them, and that's slowly filling back in.");
   });
   it("doesn't blame cooling for a small drift on a stock with no hype", () => {
-    expect(whyMoved(stock("theo", 9.95), [])).toBe("Quiet. Nobody has traded Theo in the past day, so the price is just drifting.");
+    expect(whyMoved(stock("theo", 9.95), [])).toBe("Quiet. Nobody has traded Theo in the past day, so the price is just drifting with the market.");
   });
   it("adds Street chatter from the past day, about this stock only", () => {
-    expect(whyMoved(jake, [chatter(3.21)])).toBe("Street chatter moved Jake up 3.2%.");
-    expect(whyMoved(jake, [trade("maya"), chatter(-4)])).toBe("1 person backed Jake in the past day. Street chatter moved Jake down 4.0%.");
+    expect(whyMoved(jake, [chatter(3.21)])).toBe("Momentum surge: Street chatter moved Jake up 3.2%.");
+    expect(whyMoved(jake, [trade("maya"), chatter(-4)])).toBe("1 person backed Jake in the past day. Momentum surge: Street chatter moved Jake down 4.0%.");
     expect(whyMoved(stock("theo"), [chatter(3), chatter(3, { about: "theo", minutesAgo: 2 * DAY })])).toContain("Quiet.");
   });
   it("puts gossip first", () => {
@@ -129,6 +140,11 @@ describe("money", () => {
     const m = money({ ...group, chips: 900, holdings: [{ id: "jake", shares: 10, paid: 120, value: 142 }] });
     expect(m).toMatchObject({ netWorth: 1_042, allTime: 42, invested: 142 });
     expect(m.backing[0].gain).toBe(22);
+  });
+  it("splits profit into what you sold and what you still have", () => {
+    const m = money({ ...group, chips: 900, realized: -7.5, holdings: [{ id: "jake", shares: 10, paid: 120, value: 142 }, { id: "maya", shares: 4, paid: 50, value: 46 }] });
+    expect(m).toMatchObject({ realized: -7.5, unrealized: 18 });
+    expect(m.backing.map((b) => b.avgCost)).toEqual([12, 12.5]);
   });
   it("is all chips when you back nobody", () => expect(money(group)).toMatchObject({ netWorth: 1_000, invested: 0, allTime: 0 }));
   it("skips a holding in someone who has left", () => {

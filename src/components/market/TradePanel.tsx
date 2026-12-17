@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import { getQuote, placeTrade, type Quote } from "@/app/(market)/actions";
+import { getQuote, placeTrade, type Filled, type Quote } from "@/app/(market)/actions";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
 import { SketchField } from "@/components/sketch/SketchField";
 import { CAPTION_MAX, type Order } from "@/lib/exchange-rules";
-import { chips, priceOf, type Stock } from "@/lib/market";
+import { priceOf, type Stock } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
 import { hourText, timeLeft } from "@/lib/props";
 import { theme } from "@/lib/theme";
@@ -15,6 +15,10 @@ const QUOTE_DELAY_MS = 200;
 const FIRST_ORDER = 5;
 
 const sharesText = (n: number) => (n === 1 ? "1 share" : `${n.toLocaleString("en-US")} shares`);
+const money = (n: number) => `$${n.toFixed(2)}`;
+const pct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n * 100).toFixed(Math.abs(n) < 0.001 ? 2 : 1)}%`;
+const exact = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const newKey = () => crypto.randomUUID();
 
 /** Back someone, or back out: pick a number of shares, see the chips, press the button. On your own stock you can only back out. */
 export function TradePanel({ stock }: { stock: Stock }) {
@@ -25,8 +29,10 @@ export function TradePanel({ stock }: { stock: Stock }) {
   const side = own ? "out" : held ? wanted : "back";
   const [typed, setTyped] = useState(String(own && held ? Math.min(FIRST_ORDER, held) : FIRST_ORDER));
   const [caption, setCaption] = useState("");
-  const [result, setResult] = useState<{ error?: string; notice?: string }>({});
+  const [result, setResult] = useState<{ error?: string; notice?: string; filled?: Filled & { side: Order["side"]; shown: number } }>({});
   const [pending, start] = useTransition();
+  // One id per order. A retry after a dropped connection sends the same one, so the order can't fill twice.
+  const [key, setKey] = useState(newKey);
 
   const shares = Number(typed) || 0;
   const order: Order = { exchange: exchange.id, person: stock.id, side, shares };
@@ -87,23 +93,32 @@ export function TradePanel({ stock }: { stock: Stock }) {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!quote) return;
+    if (!quote?.chips) return;
+    const shown = quote.chips;
     start(async () => {
-      const done = await placeTrade({ ...order, caption, shown: quote.chips });
+      let done: Awaited<ReturnType<typeof placeTrade>>;
+      try {
+        done = await placeTrade({ ...order, caption, shown, key });
+      } catch {
+        // Nothing came back, so it may or may not have filled. Pressing again sends the same key and can't trade twice.
+        return setResult({ error: "We lost the connection. Press the button again: it won't trade twice." });
+      }
+      setKey(newKey());
       if ("error" in done) return setResult({ error: done.error });
       setCaption("");
       setTyped(String(side === "out" && done.shares ? Math.min(FIRST_ORDER, done.shares) : FIRST_ORDER));
       if (!done.shares) setWanted("back");
       setResult({
+        filled: { ...done, side, shown },
         notice:
           side === "back"
             ? `You're backing $${stock.ticker} with ${sharesText(done.shares)}.`
-            : `You got ${chips(done.chips)} chips back. ${done.shares ? `You're still backing $${stock.ticker} with ${sharesText(done.shares)}.` : `You're not backing $${stock.ticker} any more.`}`,
+            : done.shares ? `You're still backing $${stock.ticker} with ${sharesText(done.shares)}.` : `You're not backing $${stock.ticker} any more.`,
       });
     });
   }
 
-  const tooMany = quote !== null && shares > quote.max;
+  const tooMany = quote !== null && (shares > quote.max || quote.chips === null);
   const ready = quote !== null && shares > 0 && !tooMany;
 
   return (
@@ -125,14 +140,14 @@ export function TradePanel({ stock }: { stock: Stock }) {
         </div>
       )}
       <form onSubmit={submit} noValidate>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
           <Shares typed={typed} max={quote?.max ?? null} onChange={(next) => {
             setTyped(next);
             setResult({});
           }} />
-          <p aria-live="polite" className="min-h-14 flex-1 basis-56 text-lg leading-snug">
-            <Summary order={order} quote={quote} stock={stock} />
-          </p>
+          <div aria-live="polite" className="min-h-14 flex-1 basis-64 text-lg leading-snug">
+            <Estimate order={order} quote={quote} stock={stock} />
+          </div>
         </div>
         {stock.captionsHidden || !aiOn ? (
           <p role="alert" className="mt-1 mb-2 min-h-6 text-lg leading-6 text-red-ink">
@@ -161,40 +176,73 @@ export function TradePanel({ stock }: { stock: Stock }) {
             {result.notice}
           </p>
         </div>
+        {result.filled && <Receipt filled={result.filled} ticker={stock.ticker} />}
       </form>
     </Sketch>
   );
 }
 
-/** What the order will do, in one or two short sentences. */
-function Summary({ order: { side, shares }, quote, stock }: { order: Order; quote: Quote | null; stock: Stock }) {
-  const { exchange } = useMarket();
-  if (shares < 1) return "Pick how many shares.";
-  if (!quote) return "Checking the price…";
-  if (shares > quote.max) {
-    if (side === "out") return `You have ${sharesText(quote.max)}.`;
-    if (quote.full)
-      return quote.max
-        ? `You can back $${stock.ticker} with ${sharesText(quote.max)} more. Nobody can have over ${priceRules.maxOwned} of the ${priceRules.sharesPerStock}.`
-        : stock.sharesOut >= priceRules.sharesPerStock
-          ? `All ${priceRules.sharesPerStock} shares of $${stock.ticker} are taken. Someone has to back out first.`
-          : `You have as much of $${stock.ticker} as anyone can, which is ${priceRules.maxOwned} shares.`;
-    return quote.max ? `You can afford ${sharesText(quote.max)}.` : "You're out of chips. Back out of someone to get some back.";
+/** The estimate, from the pool as it is now: what you'd pay or get, and what the order does to the price. */
+function Estimate({ order: { side, shares }, quote, stock }: { order: Order; quote: Quote | null; stock: Stock }) {
+  if (shares < 1) return <p>Pick how many shares.</p>;
+  if (!quote) return <p>Working out the price…</p>;
+  if (shares > quote.max || quote.chips === null) {
+    if (side === "out") return <p>You have {sharesText(quote.max)}.</p>;
+    if (shares > quote.max) return <p>{quote.max ? `You can afford ${sharesText(quote.max)}.` : "You're out of chips. Back out of someone to get some back."}</p>;
+    return <p>That&apos;s more than the market can fill at once. Try fewer shares.</p>;
   }
-  const amount = <span className="font-mono font-bold">{chips(quote.chips)}</span>;
-  const after = <span className="font-mono">${quote.priceAfter.toFixed(2)}</span>;
+  const back = side === "back";
+  const rows: [string, string, string?][] = [
+    ["Price now", money(quote.priceBefore)],
+    ["Average per share", money(quote.avgPrice ?? 0)],
+    ["Price impact", pct(quote.impact ?? 0), (quote.impact ?? 0) >= 0 ? "text-green" : "text-red-ink"],
+    [`$${stock.ticker} after`, money(quote.priceAfter ?? quote.priceBefore)],
+    [`Fee (${priceRules.tradeFee * 100}%)`, exact(quote.fee ?? 0)],
+  ];
   return (
-    <>
-      {side === "back" ? (
-        <>
-          Costs {amount} of your <span className="font-mono">{chips(exchange.chips)}</span> chips.
-        </>
-      ) : (
-        <>You get {amount} chips back.</>
+    <div>
+      <p className="text-base leading-tight">Estimate, before you confirm. The price is worked out again when your order fills.</p>
+      <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 leading-snug">
+        {rows.map(([label, value, tone]) => (
+          <div key={label} className="contents">
+            <dt>{label}</dt>
+            <dd className={`text-right font-mono ${tone ?? ""}`}>{value}</dd>
+          </div>
+        ))}
+        <dt className="font-bold">{back ? "You pay about" : "You get about"}</dt>
+        <dd className="text-right font-mono font-bold">{exact(quote.chips)}</dd>
+        <dt className="text-base">{back ? "Your chips" : "Your shares"}</dt>
+        <dd className="text-right font-mono text-base">{back ? exact(quote.cash) : quote.held.toLocaleString("en-US")}</dd>
+      </dl>
+    </div>
+  );
+}
+
+/** What the order really did, from the database. Says so when it filled differently from the estimate. */
+function Receipt({ filled: f, ticker }: { filled: Filled & { side: Order["side"]; shown: number }; ticker: string }) {
+  const back = f.side === "back";
+  const off = Math.round((f.chips - f.shown) * 100) / 100;
+  return (
+    <div className="mt-3 border-t border-ink/15 pt-3 text-lg leading-snug">
+      <p>
+        Filled: {back ? "backed" : "backed out of"} <span className="font-mono font-bold">${ticker}</span> with {sharesText(f.traded)} at an average of{" "}
+        <span className="font-mono">{money(f.avgPrice)}</span>. {back ? "You paid" : "You got"} <span className="font-mono font-bold">{exact(f.chips)}</span> chips,{" "}
+        fee <span className="font-mono">{exact(f.fee)}</span> included. The price went from <span className="font-mono">{money(f.priceBefore)}</span> to{" "}
+        <span className="font-mono">{money(f.priceAfter)}</span> (<span className="font-mono">{pct(f.impact)}</span>).
+        {f.realized !== null && (
+          <>
+            {" "}
+            On these shares you {f.realized >= 0 ? "made" : "lost"} <span className={`font-mono font-bold ${f.realized >= 0 ? "text-green" : "text-red-ink"}`}>{exact(Math.abs(f.realized))}</span>.
+          </>
+        )}
+      </p>
+      {off !== 0 && (
+        <p className="mt-1">
+          The price moved a little before it filled, so that&apos;s <span className="font-mono">{exact(Math.abs(off))}</span> {off > 0 ? "more" : "less"} than the estimate of{" "}
+          <span className="font-mono">{exact(f.shown)}</span>.
+        </p>
       )}
-      <br />
-      Moves <span className="font-mono font-bold">${stock.ticker}</span> to {after}.
-    </>
+    </div>
   );
 }
 

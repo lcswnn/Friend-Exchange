@@ -48,14 +48,17 @@ export const priceExample = {
   ticker: "JAKE",
   news: "major",
   newsText: "the half marathon",
-  shares: 30,
+  /** Shares friends have taken out of $JAKE's pool. */
+  shares: 123,
   /** Three 50/50 picks, all right, at the biggest bet. */
   propsPct: 8,
   fundamentals: 11.07,
+  /** (pool depth ÷ shares left in the pool)², rounded. */
   hype: 1.3,
-  market: 0.987,
+  market: 0.9866,
   price: 14.2,
-  hypeAfterHalfLife: 1.15,
+  /** The hype after one premium half-life with nobody trading: half the taken shares drift back. */
+  hypeAfterHalfLife: 1.135,
 } as const;
 
 export type SampleFeedItem =
@@ -123,11 +126,11 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What stops everyone piling on one person?",
-    a: "Bad news moves nothing until friends confirm it, and gossip can drop a stock at most 4% a day. Nobody can have more than 33 of your 100 shares. A sudden sell-off with nothing behind it pauses trading and quietly tells the owner, who can freeze their stock or block people.",
+    a: "Bad news moves nothing until friends confirm it, and gossip can drop a stock at most 4% a day. Every share backed costs more than the last, so piling in gets expensive fast. A sudden sell-off with nothing behind it pauses trading and quietly tells the owner, who can freeze their stock or block people.",
   },
   {
     q: "What's Street chatter?",
-    a: "Once a day, made-up traders push your stock up or down 1–2% for a ridiculous reason. The joke is always about the made-up trader, never about you.",
+    a: "A few times a day, made-up traders push your stock up or down, usually 1–2% and now and then up to 10%, for a ridiculous reason. The joke is always about the made-up trader, never about you.",
   },
   {
     q: "Who can see my exchange?",

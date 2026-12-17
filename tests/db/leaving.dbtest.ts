@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { admin, claim, group, person, stockIn, trader, visitor } from "./people";
+import { amm } from "./amm";
 import { execSql } from "./sql";
 
 const leave = (p: { ticker: string; call: (fn: string, args?: Record<string, unknown>) => Promise<unknown> }, ticker = p.ticker) => p.call("delete_account", { p_ticker: ticker });
@@ -8,8 +9,8 @@ describe("deleting your account", () => {
   it("pays back everyone backing you, and tells them", async () => {
     const g = await group(3);
     const [a, b, c] = g.people;
-    await g.trade(b, a, "back", 10);
-    await g.trade(c, a, "back", 5);
+    // The fees on the way in are gone. Being cashed out has no fee.
+    const fees = (await g.trade(b, a, "back", 10)).fee + (await g.trade(c, a, "back", 5)).fee;
     const worth = async (p: typeof a) => (await g.look(p)).holdings[0].value as number;
     expect(await worth(b)).toBeGreaterThan(90);
     const before = { b: (await g.look(b)).chips, c: (await g.look(c)).chips };
@@ -27,14 +28,14 @@ describe("deleting your account", () => {
     // Nobody ends up with more than was ever put in.
     const total = (await g.look(b)).chips + (await g.look(c)).chips;
     expect(total).toBeLessThanOrEqual(2000);
-    expect(total).toBeGreaterThan(1999.9);
+    expect(total).toBeGreaterThan(2000 - fees - 0.05);
   });
 
   it("sells your shares in other people", async () => {
     const g = await group(2);
     const [a, b] = g.people;
     await g.trade(a, b, "back", 10);
-    expect(stockIn(await g.look(b), b).price).toBeCloseTo(11, 2);
+    expect(stockIn(await g.look(b), b).price).toBeCloseTo(amm("back", 10).priceAfter, 6);
     await leave(a);
     expect(stockIn(await g.look(b), b).price).toBeCloseTo(10, 2);
     expect((await g.look(b)).notices).toEqual([]);
@@ -89,11 +90,11 @@ describe("deleting your account", () => {
   it("works while your stock is frozen, paused, or off the exchange", async () => {
     const g = await group(3);
     const [a, b, c] = g.people;
-    await g.trade(b, a, "back", 5);
+    const { fee } = await g.trade(b, a, "back", 5);
     await a.call("set_frozen", { p_exchange: g.id, p_frozen: true });
     execSql(`update public.members set halted_until = now() + interval '1 hour' where id = ${g.member(a)}`);
     expect(await leave(a)).toBe("ok");
-    expect((await g.look(b)).chips).toBeCloseTo(1000, 1);
+    expect((await g.look(b)).chips).toBeCloseTo(1000 - fee, 1);
     await b.call("set_listed", { p_exchange: g.id, p_listed: false });
     expect(await leave(b)).toBe("ok");
     expect((await g.look(c)).members).toHaveLength(1);

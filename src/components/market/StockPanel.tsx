@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
-import { dayChange, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market";
-import { priceRules } from "@/lib/price-rules";
+import { dayChange, mood, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market";
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
@@ -80,14 +79,15 @@ export function Price({ stock }: { stock: Stock }) {
 }
 
 function KeyNumbers({ stock }: { stock: Stock }) {
-  const day = pointsIn(stock.history, "1D").map((p) => p.price);
+  const day = pointsIn(stock.history, "24H").map((p) => p.price);
   const rows = [
     ["Day high", `$${Math.max(...day).toFixed(2)}`],
     ["Day low", `$${Math.min(...day).toFixed(2)}`],
-    ["Shares taken", `${stock.sharesOut} of ${priceRules.sharesPerStock}`],
+    ["Shares backed", stock.sharesOut.toLocaleString("en-US")],
+    ["Swings", `${mood(stock.volatility)}, ~${Math.round(stock.volatility * 100)}%/day`],
   ];
   return (
-    <dl className="mt-6 grid grid-cols-3 gap-x-4">
+    <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt className="text-lg leading-tight">{label}</dt>

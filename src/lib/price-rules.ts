@@ -11,12 +11,18 @@ export const priceRules = {
   /** Trading hours, in the exchange's time zone. */
   tradeFromHour: 8,
   tradeToHour: 20,
-  /** How many shares there are of each person, and the most one friend can have. */
-  sharesPerStock: 100,
-  maxOwned: 33,
-  /** How much one share backed or sold moves hype. */
-  hypeStep: 0.01,
-  hypeHalfLifeDays: 3,
+  /** For the feed's jokes only: a person counts as this many shares, so 33 of them is "a third of you". Trading has no share limit. */
+  personShares: 100,
+  /** How many virtual shares each stock's pool holds at rest. Deeper pools move less per share: at 1,000, 1 share moves the price about 0.2%, 10 shares 2%, and 100 shares 23%. */
+  poolDepth: 1_000,
+  /** A buy can't take the pool below this share of its depth, which caps any one stock at 100× its reference price. */
+  poolFloor: 0.1,
+  /** What each trade costs on top, as a share of the chips that change hands. The chips are gone, not paid to anyone. */
+  tradeFee: 0.005,
+  /** A trade is refused, not filled, if its total came out this much worse than the estimate the person agreed to. */
+  priceSlip: 0.02,
+  /** With nobody trading, the gap trading opened between the market price and the reference price halves this often. */
+  premiumHalfLifeHours: 72,
   /** A day's move past this pauses trading, for this many hours. */
   haltSwing: 0.4,
   haltHours: 1,
@@ -38,19 +44,46 @@ export const priceRules = {
   /** The most a day of props can move your stock. */
   propsDayUp: 0.15,
   propsDayDown: 0.08,
-  marketMin: 0.9,
-  marketMax: 1.1,
-  /** The furthest daily ticks can take a stock from where it opened. */
-  tickMax: 0.01,
-  /** How strongly ticks pull the market back toward 1 each day. */
-  tickPull: 0.1,
-  /** The chance each day that someone gets Street chatter, and how far it moves them. */
-  chatterChance: 1,
-  chatterMin: 0.01,
-  chatterMax: 0.02,
-  /** Street chatter hours, in the exchange's time zone. */
-  chatterFromHour: 8,
-  chatterToHour: 20,
+  /** How often the market engine moves every stock, and the most steps it makes up for after an outage. */
+  stepMinutes: 2,
+  catchUpSteps: 30,
+  /** The farthest the engine can take a stock from where props and gossip have it: half to double. */
+  marketMin: 0.5,
+  marketMax: 2,
+  /** How strongly the engine pulls a stock back toward where props and gossip have it, per day. */
+  marketPull: 0.3,
+  /** Outside trading hours, ticks are this much as big, and there are no events. */
+  afterHoursCalm: 0.4,
+  /** Each stock gets its own volatility (how much it swings in a day) at random in this range. normal is the middle. */
+  volatilityMin: 0.02,
+  volatilityMax: 0.06,
+  volatilityNormal: 0.04,
+  /** A volatility spike multiplies it by this, up to the cap, and it fades back with this half-life. Spikes are this share of events. */
+  volatilityCap: 0.2,
+  volatilityHalfLifeHours: 6,
+  volatilitySpike: 2,
+  volatilitySpikeChance: 0.1,
+  /** How much a momentum surge or loss of confidence changes a stock's drift per day, the most it can be, and how fast it fades. */
+  momentumKick: 0.06,
+  momentumMax: 0.2,
+  momentumHalfLifeHours: 12,
+  /** Random events per stock per trading day, but no more than this many across a whole exchange. */
+  eventsPerDay: 6,
+  eventsPerExchangeDay: 40,
+  /** How far momentum can tilt an event's direction, and how far being away from where props and gossip have it tilts it back. */
+  eventTilt: 0.2,
+  eventPull: 0.25,
+  /** Down events are this much as big as up events. */
+  eventDownScale: 0.8,
+  /** The most one event can move a stock. Ones at least eventNotifyMove ring the bell for the person. */
+  eventMax: 0.12,
+  eventNotifyMove: 0.02,
+  /** Event sizes: how likely each is, and how far it moves the stock. */
+  events: {
+    small: { chance: 0.7, min: 0.005, max: 0.02 },
+    medium: { chance: 0.25, min: 0.02, max: 0.05 },
+    large: { chance: 0.05, min: 0.05, max: 0.1 },
+  },
   /** The share of a news move that good news gets before it's confirmed. */
   rumor: 0.25,
   /** How long friends have to confirm news or call cap. */

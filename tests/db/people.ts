@@ -81,6 +81,8 @@ export async function group(size: number) {
   // Open all day, so the tests pass at any hour.
   execSql(`update public.exchanges set open_hour = 0, close_hour = 24 where id = '${id}'`);
   for (const p of people.slice(1)) expect(await p.call("join_exchange", { p_code: code })).toEqual({ status: "ok", id });
+  // The real market job runs every minute. Its next step for these stocks is far off, so prices only move when a test says so.
+  execSql(`update public.members set market_step_at = '2100-01-01Z' where exchange_id = '${id}'`);
   const look = async (p: Person) => (await p.call("my_market")).exchanges.find((e: { id: string }) => e.id === id);
   /** A reason passes its check right away, as if our server had asked the AI. */
   const trade = async (who: Person, about: Person, side: "back" | "out", shares: number, more = {}) => {

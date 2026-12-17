@@ -171,7 +171,7 @@ function Notices() {
                     <>
                       {n.text}
                       <span className="block">
-                        <Change pct={n.changePct} className="text-base" /> Street chatter, <Ago minutes={n.minutesAgo} />
+                        <Change pct={n.changePct} className="text-base" /> {n.title ? `${n.title}, ` : ""}Street chatter, <Ago minutes={n.minutesAgo} />
                       </span>
                     </>
                   ) : n.kind === "news" || n.kind === "sec" ? (

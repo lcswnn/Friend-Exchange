@@ -10,10 +10,12 @@ const tone = (n: number) => (Math.round(n) >= 0 ? "text-green" : "text-red-ink")
 export function MoneyStats() {
   const { exchange } = useMarket();
   const m = money(exchange);
-  const rows = [
+  const rows: [string, string, number?][] = [
     ["Chips to spend", chips(exchange.chips)],
     ["Your shares would sell for", chips(m.invested)],
-    ...(exchange.riding ? [["Riding on props", chips(exchange.riding)]] : []),
+    ...(exchange.riding ? [["Riding on props", chips(exchange.riding)] as [string, string]] : []),
+    ["Made on shares you sold", signed(m.realized), m.realized],
+    ["On shares you still have", signed(m.unrealized), m.unrealized],
   ];
   return (
     <>
@@ -22,10 +24,10 @@ export function MoneyStats() {
         chips in total, <span className={`font-mono text-base font-bold ${tone(m.allTime)}`}>{signed(m.allTime)}</span> this season
       </p>
       <dl className="mt-3 divide-y divide-ink/15 border-y border-ink/15">
-        {rows.map(([label, value]) => (
+        {rows.map(([label, value, gain]) => (
           <div key={label} className="flex items-baseline justify-between gap-3 py-2">
             <dt className="text-lg">{label}</dt>
-            <dd className="font-mono font-bold">{value}</dd>
+            <dd className={`font-mono font-bold ${gain === undefined ? "" : tone(gain)}`}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -77,7 +79,9 @@ export function BackingPanel() {
                 <Face person={b.stock} size={44} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono font-bold underline-offset-4 group-hover:underline">${b.stock.ticker}</span>
-                  <span className="block text-base leading-tight">{b.shares === 1 ? "1 share" : `${b.shares} shares`}</span>
+                  <span className="block text-base leading-tight">
+                    {b.shares === 1 ? "1 share" : `${b.shares} shares`}, paid <span className="font-mono text-sm">${b.avgCost.toFixed(2)}</span> each
+                  </span>
                 </span>
                 <span className="text-right font-mono">
                   <span className="block font-bold">{chips(b.value)}</span>

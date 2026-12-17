@@ -106,7 +106,22 @@ async function finishJoining({ data, error }: { data: { status: string; id: stri
   return { error: OOPS };
 }
 
-export type Quote = { /** What the order costs or pays. */ chips: number; priceAfter: number; /** The biggest order you could make. */ max: number; /** It's the share limits that stop a bigger order, not chips. */ full: boolean };
+/** An estimate, worked out by the database from the pool as it is right now. The trade works it out again when it happens. */
+export type Quote = {
+  /** What the order costs (backing) or pays (backing out) in all, fee included. Null if the pool can't fill it. */
+  chips: number | null;
+  /** The fee in that, and the average price per share before it. */
+  fee: number | null;
+  avgPrice: number | null;
+  /** The market price now, and after this order. impact is the change: 0.02 is up 2%. */
+  priceBefore: number;
+  priceAfter: number | null;
+  impact: number | null;
+  /** The biggest order you could make, the shares you have, and your chips. */
+  max: number;
+  held: number;
+  cash: number;
+};
 
 /** What an order would cost or pay right now. Null if there's no answer. */
 export async function getQuote(raw: Order): Promise<Quote | null> {
@@ -115,16 +130,38 @@ export async function getQuote(raw: Order): Promise<Quote | null> {
   const supabase = await createClient();
   const { exchange, person, side, shares } = order.data;
   const { data } = await supabase.rpc("trade_quote", { p_exchange: exchange, p_person: person, p_side: side, p_shares: shares });
-  return data?.status === "ok" ? { chips: data.chips, priceAfter: data.price_after, max: data.max, full: data.full } : null;
+  if (data?.status !== "ok") return null;
+  return {
+    chips: data.chips, fee: data.fee, avgPrice: data.avg_price, priceBefore: data.price_before, priceAfter: data.price_after, impact: data.impact,
+    max: data.max, held: data.held, cash: data.cash,
+  };
+}
+
+/** How a trade actually filled. */
+export type Filled = {
+  /** Shares traded, and the shares you have now. */
+  traded: number; shares: number;
+  chips: number; fee: number; avgPrice: number; priceBefore: number; priceAfter: number; impact: number;
+  realized: number | null; cash: number;
+};
+
+/** A stock's real price history over a range: [minutes ago, price] from oldest to newest. Null if it couldn't be read. */
+export async function getHistory(exchange: string, person: string, days: number | null): Promise<[number, number][] | null> {
+  const ids = z.object({ exchange: z.uuid(), person: z.uuid(), days: z.int().min(1).max(3650).nullable() }).safeParse({ exchange, person, days });
+  if (!ids.success) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("price_history", { p_exchange: exchange, p_person: person, p_days: days });
+  if (error) console.error(`[market] history: ${error.message}`);
+  return Array.isArray(data) ? data : null;
 }
 
 const refusals: Record<string, string> = {
   own_stock: "You can't back yourself. Only your friends can.",
   no_chips: "You don't have enough chips for that.",
-  no_room: `There are ${priceRules.sharesPerStock} shares of everyone, and nobody can have more than ${priceRules.maxOwned}. There aren't that many left for you.`,
+  too_big: "That's more than the market can fill at once. Try fewer shares.",
   closed: "Trading just closed for the day.",
   no_shares: "You don't have that many shares.",
-  price_moved: "The price just moved. Check the new one and try again.",
+  price_moved: "The price moved more than 2% since your estimate, so nothing was traded. Check the new estimate and try again.",
   blocked: "You can't trade them.",
   frozen: "They just froze trading on their stock.",
   halted: "Trading just paused after a big swing.",
@@ -133,18 +170,23 @@ const refusals: Record<string, string> = {
   invalid_caption: `Keep the reason to ${CAPTION_MAX} characters.`,
 };
 
-/** shown: the quoted chips the person agreed to. */
-export async function placeTrade(raw: Order & { caption: string; shown: number }): Promise<{ error: string } | { chips: number; shares: number }> {
-  const order = orderSchema.extend({ caption: z.string().max(1_000), shown: z.number() }).safeParse(raw);
+/** shown: the estimated total the person agreed to. key: a fresh id for this order, the same on a retry, so it can't trade twice. */
+export async function placeTrade(raw: Order & { caption: string; shown: number; key: string }): Promise<{ error: string } | Filled> {
+  const order = orderSchema.extend({ caption: z.string().max(1_000), shown: z.number(), key: z.uuid() }).safeParse(raw);
   if (!order.success) return { error: OOPS };
   const supabase = await createClient();
-  const { exchange, person, side, shares, caption, shown } = order.data;
-  const { data, error } = await supabase.rpc("trade", { p_exchange: exchange, p_person: person, p_side: side, p_shares: shares, p_caption: aiIsOn() ? caption : "", p_shown: shown });
+  const { exchange, person, side, shares, caption, shown, key } = order.data;
+  const { data, error } = await supabase.rpc("trade", {
+    p_exchange: exchange, p_person: person, p_side: side, p_shares: shares, p_caption: aiIsOn() ? caption : "", p_shown: shown, p_key: key,
+  });
   if (data?.status === "ok") {
     // The trade is done. Friends see the reason once the AI has passed it, so nobody waits for that here.
     if (data.check) after(() => settleReason(supabase, data.check));
     refresh();
-    return { chips: data.chips, shares: data.shares };
+    return {
+      traded: data.traded, shares: data.shares, chips: data.chips, fee: data.fee, avgPrice: data.avg_price, priceBefore: data.price_before,
+      priceAfter: data.price_after, impact: data.impact, realized: data.realized, cash: data.cash,
+    };
   }
   if (data && refusals[data.status]) {
     refresh();

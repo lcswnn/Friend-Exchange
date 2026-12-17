@@ -24,7 +24,8 @@ describe("freezing your own stock", () => {
     const g = await group(2);
     const [a, b] = g.people;
     await a.call("set_frozen", { p_exchange: g.id, p_frozen: true });
-    execSql(`select count(private.run_market(t, '${g.id}')) from generate_series(timestamptz '2030-03-01Z', '2030-03-01 06:00Z', '15 minutes') t`);
+    execSql(`update public.members set market_step_at = '2030-03-01Z' where exchange_id = '${g.id}'`);
+    execSql(`select count(private.run_market(t, '${g.id}')) from generate_series(timestamptz '2030-03-01Z', '2030-03-01 06:00Z', '2 minutes') t`);
     const market = (p: Person) => Number(execSql(`select market from public.members where id = ${g.member(p)}`));
     expect(market(a)).toBe(1);
     expect(market(b)).not.toBe(1);
@@ -44,11 +45,12 @@ describe("blocking someone", () => {
   it("cashes them out and keeps them from trading you, but nobody else", async () => {
     const g = await group(3);
     const [a, b, c] = g.people;
-    await g.trade(a, b, "back", 10);
+    const { fee } = await g.trade(a, b, "back", 10);
     expect(await b.call("set_blocked", { p_exchange: g.id, p_person: a.id, p_blocked: true })).toBe("ok");
 
+    // Back at the price they paid, less the fee they paid on the way in.
     const mine = await g.look(a);
-    expect(mine.chips).toBeCloseTo(1000, 1);
+    expect(mine.chips).toBeCloseTo(1000 - fee, 1);
     expect(mine.chips).toBeLessThanOrEqual(1000);
     expect(mine.holdings).toEqual([]);
     expect(mine.notices).toEqual([]);
@@ -144,7 +146,9 @@ describe("a pile-on", () => {
 
   it("isn't what a big price swing is called", async () => {
     const g = await group(3);
-    for (const p of [g.people[0], g.people[2]]) await g.trade(p, g.people[1], "back", 23);
+    // 160 shares take the pool from 1,000 to 840, up 42%.
+    execSql(`update public.members set chips = 2000 where exchange_id = '${g.id}'`);
+    for (const p of [g.people[0], g.people[2]]) await g.trade(p, g.people[1], "back", 80);
     expect(await seen(g, g.people[0], g.people[1])).toMatchObject({ pile_on: false, halted_minutes: expect.closeTo(60, 0) });
   });
 });
@@ -194,13 +198,13 @@ describe("a ban", () => {
     const [a, b, c] = g.people;
     const other = (await a.call("create_exchange", { p_name: "Second", p_time_zone: "UTC" })).id;
     await g.trade(a, b, "back", 5, { p_caption: "bye" });
-    await g.trade(c, a, "back", 5);
+    const { fee } = await g.trade(c, a, "back", 5);
     execSql(`select private.ban('$${a.ticker.toLowerCase()}')`);
 
     const e = await g.look(c);
     expect(e.members.map((m: { id: string }) => m.id)).toEqual([b.id, c.id]);
     expect(e.holdings).toEqual([]);
-    expect(e.chips).toBeCloseTo(1000, 1);
+    expect(e.chips).toBeCloseTo(1000 - fee, 1);
     expect(stockIn(e, b).price).toBeCloseTo(10, 2);
     expect(JSON.stringify(e.feed)).not.toContain(a.id);
     expect(await a.call("my_market")).toEqual({ me: null, exchanges: [] });

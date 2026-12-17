@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { avatar, claim, group, person, stockIn, trader, visitor } from "./people";
+import { randomUUID } from "node:crypto";
+import { amm } from "./amm";
 import { execSql } from "./sql";
+
+const row = (sql: string) => JSON.parse(execSql(`select to_json(t) from (${sql}) t`));
 
 describe("creating and joining", () => {
   it("lists the creator at $10 with 1,000 chips", async () => {
@@ -75,11 +79,11 @@ describe("what people can see", () => {
     const { people: [a, b, c], code, trade } = await group(3);
     const changes = async () => Object.fromEntries((await visitor().rpc("exchange_teaser", { p_code: code })).data.members.map((m: { ticker: string; change: number }) => [m.ticker, m.change]));
     const point = (person: string, age: string, price: number) =>
-      execSql(`insert into public.price_points (stock_id, at, price, fundamentals, hype, market, reason) select id, now() - interval '${age}', ${price}, 10, 1, 1, 'tick' from public.members where account_id = '${person}'`);
+      execSql(`insert into public.price_points (stock_id, at, price, reference, fundamentals, market, pool_shares, reason) select id, now() - interval '${age}', ${price}, 10, 10, 1, 1000, 'tick' from public.members where account_id = '${person}'`);
 
     // Listed today: measured from the $10 they started at.
     await trade(a, b, "back", 10);
-    expect((await changes())[b.ticker]).toBeCloseTo(0.1, 3);
+    expect((await changes())[b.ticker]).toBeCloseTo(amm("back", 10).priceAfter / 10 - 1, 3);
     expect((await changes())[a.ticker]).toBeCloseTo(0, 3);
 
     // Listed for longer: measured from the last price before this time yesterday.
@@ -109,36 +113,75 @@ describe("what people can see", () => {
 });
 
 describe("backing", () => {
-  it("takes chips, gives shares, and moves the price up", async () => {
+  it("takes chips, gives shares, and moves the price up along the pool", async () => {
     const { people: [a, b], trade, look } = await group(2);
-    expect(await trade(a, b, "back", 10, { p_caption: "  he   did it " })).toMatchObject({ status: "ok", chips: 105, shares: 10 });
+    const ten = amm("back", 10);
+    expect(await trade(a, b, "back", 10, { p_caption: "  he   did it " })).toMatchObject({ status: "ok", chips: ten.total, shares: 10 });
     const e = await look(a);
-    expect(e.chips).toBeCloseTo(895, 2);
-    expect(stockIn(e, b).price).toBeCloseTo(11, 2);
-    expect(e.holdings).toMatchObject([{ id: b.id, shares: 10, paid: 105 }]);
-    // Worth what it would sell for, so buying isn't an instant win.
-    expect(e.holdings[0].value).toBeCloseTo(105, 1);
-    expect(stockIn(e, a).net_worth).toBeCloseTo(1000, 1);
-    expect(e.feed[0]).toMatchObject({ kind: "trade", who: a.id, about: b.id, side: "back", shares: 10, price: 10.5, caption: "he did it" });
+    expect(e.chips).toBeCloseTo(1000 - ten.total, 2);
+    expect(stockIn(e, b).price).toBeCloseTo(ten.priceAfter, 6);
+    expect(e.holdings).toMatchObject([{ id: b.id, shares: 10, paid: ten.total }]);
+    // Worth what it would sell for, after the fee, so buying isn't an instant win.
+    const back = amm("out", 10, { pool: ten.poolAfter });
+    expect(e.holdings[0].value).toBeCloseTo(back.total, 2);
+    expect(stockIn(e, a).net_worth).toBeCloseTo(1000 - ten.total + back.total, 2);
+    expect(stockIn(e, a).net_worth).toBeLessThan(1000);
+    expect(e.feed[0]).toMatchObject({ kind: "trade", who: a.id, about: b.id, side: "back", shares: 10, price: expect.closeTo(ten.avgPrice, 3), caption: "he did it" });
     expect(stockIn(e, b)).toMatchObject({ backers: 1 });
   });
 
-  it("charges what the quote said", async () => {
+  it("says exactly how the order filled", async () => {
+    const { people: [a, b], trade, look } = await group(2);
+    const ten = amm("back", 10);
+    const done = await trade(a, b, "back", 10);
+    expect(done).toMatchObject({
+      status: "ok", repeated: false, side: "back", traded: 10, shares: 10, chips: ten.total, fee: expect.closeTo(ten.fee, 2),
+      avg_price: expect.closeTo(ten.avgPrice, 4), price_before: 10, price_after: expect.closeTo(ten.priceAfter, 4),
+      impact: expect.closeTo(ten.impact, 6), realized: null, cash: expect.closeTo(1000 - ten.total, 2),
+    });
+    expect((await look(a)).my_trades).toMatchObject([{ about: b.id, side: "back", shares: 10, chips: ten.total, impact: expect.closeTo(ten.impact, 6) }]);
+  });
+
+  it("charges what the quote said, and the quote shows everything the order will do", async () => {
     const { people: [a, b], trade, quote } = await group(2);
+    const seven = amm("back", 7);
     const q = await quote(a, b, "back", 7);
-    expect(q).toMatchObject({ status: "ok", max: 33, full: true });
-    expect(q.price_after).toBeCloseTo(10.7, 4);
-    expect((await trade(a, b, "back", 7, { p_shown: q.chips })).chips).toBeCloseTo(q.chips, 2);
+    expect(q).toMatchObject({
+      status: "ok", chips: seven.total, fee: expect.closeTo(seven.fee, 2), avg_price: expect.closeTo(seven.avgPrice, 4), price_before: 10,
+      price_after: expect.closeTo(seven.priceAfter, 4), impact: expect.closeTo(seven.impact, 6), held: 0, cash: 1000,
+    });
+    const done = await trade(a, b, "back", 7, { p_shown: q.chips });
+    expect(done.chips).toBe(q.chips);
+    expect(done.price_after).toBeCloseTo(q.price_after, 4);
+  });
+
+  it("moves the price less for a small order than a big one", async () => {
+    const { people: [a, b], quote } = await group(2);
+    const impacts = [];
+    for (const n of [1, 10, 50]) impacts.push((await quote(a, b, "back", n)).impact);
+    expect(impacts[0]).toBeCloseTo(0.002, 3);
+    expect(impacts[1]).toBeCloseTo(0.0203, 3);
+    expect(impacts[0]).toBeLessThan(impacts[1]);
+    expect(impacts[1]).toBeLessThan(impacts[2]);
+  });
+
+  it("moves a deeper pool less", async () => {
+    const { people: [a, b, c], quote, member } = await group(3);
+    execSql(`update public.members set pool_depth = 4000, pool_shares = 4000 where id = ${member(c)}`);
+    const [shallow, deep] = [await quote(a, b, "back", 10), await quote(a, c, "back", 10)];
+    expect(deep.price_before).toBeCloseTo(10, 6);
+    expect(deep.impact).toBeCloseTo(amm("back", 10, { depth: 4000 }).impact, 6);
+    expect(deep.impact).toBeLessThan(shallow.impact / 3);
   });
 
   it("lets you spend down to nothing but never below", async () => {
     const { people: [a, b], trade, quote, look, member } = await group(2);
     execSql(`update public.members set chips = 200 where id = ${member(a)}`);
-    const { max, full } = await quote(a, b, "back", 1);
-    expect(full).toBe(false);
+    const { max } = await quote(a, b, "back", 1);
     expect(await trade(a, b, "back", max + 1)).toEqual({ status: "no_chips" });
     expect(await trade(a, b, "back", max)).toMatchObject({ status: "ok" });
     expect((await look(a)).chips).toBeGreaterThanOrEqual(0);
+    expect((await look(a)).chips).toBeLessThan(amm("back", 1, { pool: 1000 - max }).total);
     expect(await quote(a, b, "back", 1)).toMatchObject({ max: 0 });
   });
 
@@ -153,10 +196,10 @@ describe("backing", () => {
 
   it("lets you out of your own shares from when backing yourself was allowed", async () => {
     const { people: [a], trade, look, member } = await group(1);
-    execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(a)}, ${member(a)}, 5, 51.25)`);
-    execSql(`update public.members set hype = 1.05, hype_updated_at = now(), chips = 948.75 where id = ${member(a)}`);
+    execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(a)}, ${member(a)}, 5, 50.51)`);
+    execSql(`update public.members set pool_shares = 995, chips = 949.49 where id = ${member(a)}`);
     expect(await trade(a, a, "out", 5)).toMatchObject({ status: "ok", shares: 0 });
-    expect((await look(a)).chips).toBeCloseTo(1000, 1);
+    expect((await look(a)).chips).toBeCloseTo(949.49 + amm("out", 5, { pool: 995 }).total, 2);
   });
 
   it("refuses odd orders", async () => {
@@ -170,18 +213,23 @@ describe("backing", () => {
     expect(await trade(a, b, "back", 1, { p_caption: `such a ${word.split("").join(" ")}` })).toEqual({ status: "blocked_caption" });
   });
 
-  it("refuses if the price moved a lot since it was shown", async () => {
+  it("refuses if the price got a lot worse since it was shown, and fills if it didn't", async () => {
     const { people: [a, b, c], trade, quote } = await group(3);
     const q = await quote(a, b, "back", 5);
     await trade(c, b, "back", 20);
-    expect(await trade(a, b, "back", 5, { p_shown: q.chips })).toEqual({ status: "price_moved" });
+    expect(await trade(a, b, "back", 5, { p_shown: q.chips })).toMatchObject({ status: "price_moved", chips: amm("back", 5, { pool: 980 }).total });
+    // A little worse is within the 2% allowed, and fills at the new price, not the shown one.
+    await trade(c, b, "out", 18);
+    const filled = await trade(a, b, "back", 5, { p_shown: q.chips });
+    expect(filled).toMatchObject({ status: "ok", chips: amm("back", 5, { pool: 998 }).total });
+    expect(filled.chips).toBeGreaterThan(q.chips);
   });
 
   it("fills two orders at once one after the other", async () => {
     const { people: [a, b, c], trade, look } = await group(3);
     const both = await Promise.all([trade(a, b, "back", 10), trade(c, b, "back", 10)]);
-    expect(both.map((t) => t.chips).sort((x, y) => x - y)).toEqual([expect.closeTo(105, 1), expect.closeTo(115, 1)]);
-    expect(stockIn(await look(a), b).price).toBeCloseTo(12, 2);
+    expect(both.map((t) => t.chips).sort((x, y) => x - y)).toEqual([amm("back", 10).total, amm("back", 10, { pool: 990 }).total]);
+    expect(stockIn(await look(a), b).price).toBeCloseTo(amm("back", 20).priceAfter, 6);
   });
 
   it("never spends the same chips twice", async () => {
@@ -191,38 +239,67 @@ describe("backing", () => {
     expect(both.map((t) => t.status).sort()).toEqual(["no_chips", "ok"]);
     expect((await look(a)).chips).toBeGreaterThanOrEqual(0);
   });
-});
 
-describe("how many shares there are", () => {
-  it("stops one person at 33, and everyone together at 100", async () => {
-    const { people: [a, b, c, d, e], trade, quote, look, member } = await group(5);
-    // Buying this much would pause trading, so every pause ends right away.
-    const back = async (p: typeof a, shares: number) => {
-      const done = await trade(p, b, "back", shares);
-      execSql(`update public.members set halted_until = null, chips = 1000 where id in (${member(b)}, ${member(p)})`);
-      return done;
-    };
-    expect(await back(a, 34)).toEqual({ status: "no_room" });
-    expect(await back(a, 20)).toMatchObject({ status: "ok" });
-    expect(await back(a, 14)).toEqual({ status: "no_room" });
-    expect(await back(a, 13)).toMatchObject({ status: "ok", shares: 33 });
-    expect(await quote(a, b, "back", 1)).toMatchObject({ max: 0, full: true });
-    for (const p of [c, d]) expect(await back(p, 33)).toMatchObject({ status: "ok" });
-    expect(await back(e, 2)).toEqual({ status: "no_room" });
-    expect(await back(e, 1)).toMatchObject({ status: "ok" });
-    expect(stockIn(await look(a), b)).toMatchObject({ shares_out: 100 });
-    // Backing out makes room again.
-    expect(await trade(a, b, "out", 5)).toMatchObject({ status: "ok" });
-    execSql(`update public.members set halted_until = null where id = ${member(b)}`);
-    expect(await back(e, 5)).toMatchObject({ status: "ok" });
+  it("trades once per key, however many times the order is sent", async () => {
+    const { people: [a, b], trade, look, member } = await group(2);
+    const key = randomUUID();
+    const first = await trade(a, b, "back", 10, { p_key: key });
+    const again = await trade(a, b, "back", 10, { p_key: key });
+    expect(again).toEqual({ ...first, repeated: true });
+    // Sent twice at the same moment.
+    const other = randomUUID();
+    const both = await Promise.all([trade(a, b, "back", 3, { p_key: other }), trade(a, b, "back", 3, { p_key: other })]);
+    expect(both.map((t) => t.repeated).sort()).toEqual([false, true]);
+    expect((await look(a)).holdings).toMatchObject([{ shares: 13 }]);
+    expect(execSql(`select count(*) from public.trades where member_id = ${member(a)}`)).toBe("2");
   });
 
-  it("holds when two people want the last ones at the same moment", async () => {
-    const { people: [a, b, c, d], trade, member } = await group(4);
-    for (const p of [a, c]) execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(p)}, ${member(b)}, ${p === a ? 33 : 32}, 1)`);
-    execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(b)}, ${member(b)}, 34, 1)`);
-    const both = await Promise.all([trade(c, b, "back", 1), trade(d, b, "back", 1)]);
-    expect(both.map((t) => t.status).sort()).toEqual(["no_room", "ok"]);
+  it("undoes all of it if any part fails", async () => {
+    const { people: [a, b], trade, look, member } = await group(2);
+    const before = execSql(`select pool_shares || ' ' || (select count(*) from public.price_points where stock_id = m.id) from public.members m where id = ${member(b)}`);
+    const id = execSql(`select ${member(a)}`);
+    execSql(`create function private.fail_trade_${id.replace(/-/g, "")}() returns trigger language plpgsql as $$ begin raise exception 'on purpose'; end $$;
+      create trigger fail_${id.replace(/-/g, "")} before insert on public.trades for each row when (new.member_id = '${id}') execute function private.fail_trade_${id.replace(/-/g, "")}();`);
+    try {
+      await expect(trade(a, b, "back", 10)).rejects.toMatchObject({ message: expect.stringContaining("on purpose") });
+    } finally {
+      execSql(`drop trigger fail_${id.replace(/-/g, "")} on public.trades; drop function private.fail_trade_${id.replace(/-/g, "")}();`);
+    }
+    const e = await look(a);
+    expect(e).toMatchObject({ chips: 1000, holdings: [] });
+    expect(execSql(`select pool_shares || ' ' || (select count(*) from public.price_points where stock_id = m.id) from public.members m where id = ${member(b)}`)).toBe(before);
+  });
+});
+
+describe("the pool", () => {
+  it("always has shares to sell, so nobody waits for someone to back out", async () => {
+    const { people: [a, b, c, d, e], trade, look, member } = await group(5);
+    // Buying this much would pause trading, so every pause ends right away.
+    for (const p of [a, c, d, e]) {
+      expect(await trade(p, b, "back", 40)).toMatchObject({ status: "ok", shares: 40 });
+      execSql(`update public.members set halted_until = null where id = ${member(b)}`);
+    }
+    expect(stockIn(await look(a), b)).toMatchObject({ shares_out: 160, backers: 4 });
+  });
+
+  it("never runs dry", async () => {
+    const { people: [a, b], trade, quote, member } = await group(2);
+    execSql(`update public.members set chips = 100000000 where id = ${member(a)}`);
+    // The pool keeps a tenth of its shares, so a price can't run off to infinity.
+    expect(await quote(a, b, "back", 1)).toMatchObject({ max: 900 });
+    expect(await quote(a, b, "back", 901)).toMatchObject({ chips: null });
+    expect(await trade(a, b, "back", 901)).toEqual({ status: "too_big" });
+  });
+
+  it("follows x × y = k, and k follows the reference price", async () => {
+    const { people: [a, b], trade, member } = await group(2);
+    await trade(a, b, "back", 25);
+    const pool = () => row(`select pool_shares, pool_cash, market_price, reference_price, pool_depth from public.members where id = ${member(b)}`);
+    const p = pool();
+    expect(p.pool_shares).toBe(975);
+    expect(p.pool_shares * p.pool_cash).toBeCloseTo(p.pool_depth ** 2 * p.reference_price, 4);
+    expect(p.pool_cash / p.pool_shares).toBeCloseTo(p.market_price, 9);
+    expect(p.market_price).toBeGreaterThan(p.reference_price);
   });
 
   it("says in the feed how many someone was left with", async () => {
@@ -260,39 +337,57 @@ describe("trading hours", () => {
 });
 
 describe("backing out", () => {
-  it("pays back what was spent, never more", async () => {
+  it("pushes the price down, back to where it was for the same shares", async () => {
     const { people: [a, b], trade, look } = await group(2);
+    await trade(a, b, "back", 10);
+    const out = await trade(a, b, "out", 10);
+    expect(out).toMatchObject({ price_after: 10, realized: expect.any(Number) });
+    expect(out.impact).toBeLessThan(0);
+    expect(stockIn(await look(a), b).price).toBeCloseTo(10, 9);
+  });
+
+  it("pays back what was spent, less the fees, never more", async () => {
+    const { people: [a, b], trade, look } = await group(2);
+    let fees = 0;
     for (const n of [3, 7, 11]) {
-      await trade(a, b, "back", n);
-      await trade(a, b, "out", n);
+      fees += (await trade(a, b, "back", n)).fee;
+      fees += (await trade(a, b, "out", n)).fee;
     }
     const e = await look(a);
     expect(e.chips).toBeLessThanOrEqual(1000);
-    expect(e.chips).toBeGreaterThan(999.8);
+    expect(e.chips).toBeCloseTo(1000 - fees, 1);
     expect(e.holdings).toEqual([]);
   });
 
-  it("keeps the average price paid on what's left", async () => {
-    const { people: [a, b], trade, look } = await group(2);
-    await trade(a, b, "back", 10);
-    await trade(a, b, "out", 4);
-    expect((await look(a)).holdings).toMatchObject([{ shares: 6, paid: 63 }]);
+  it("keeps the average price paid on what's left, and counts the profit or loss on what's sold", async () => {
+    const { people: [a, b, c], trade, look, member } = await group(3);
+    const bought = await trade(a, b, "back", 10);
+    await trade(c, b, "back", 30);
+    execSql(`update public.members set halted_until = null where id = ${member(b)}`);
+    const sold = await trade(a, b, "out", 4);
+    const left = Math.round((bought.chips * 6) / 10 * 100) / 100;
+    expect((await look(a)).holdings).toMatchObject([{ shares: 6, paid: left }]);
+    expect(sold.realized).toBeCloseTo(sold.chips - (bought.chips - left), 2);
+    expect(sold.realized).toBeGreaterThan(0);
+    expect((await look(a)).realized).toBeCloseTo(sold.realized, 2);
   });
 
   it("refuses more than you have", async () => {
     const { people: [a, b], trade, quote } = await group(2);
     await trade(a, b, "back", 3);
     expect(await trade(a, b, "out", 4)).toEqual({ status: "no_shares" });
-    expect(await quote(a, b, "out", 3)).toMatchObject({ max: 3 });
+    expect(await quote(a, b, "out", 3)).toMatchObject({ max: 3, held: 3 });
   });
 });
 
 describe("pausing after a big swing", () => {
   it("stops trading for an hour past 40%, then lets it start again", async () => {
     const { people: [a, b, c], trade, quote, look, member } = await group(3);
-    for (const [p, shares] of [[a, 30], [c, 10]] as const) expect(await trade(p, b, "back", shares)).toMatchObject({ status: "ok" });
+    execSql(`update public.members set chips = 5000 where id = ${member(a)}`);
+    // 150 shares take the pool from 1,000 to 850: (1000/850)² is up 38%.
+    expect(await trade(a, b, "back", 150)).toMatchObject({ status: "ok" });
     expect(stockIn(await look(a), b).halted_minutes).toBeNull();
-    expect(await trade(c, b, "back", 5)).toMatchObject({ status: "ok" });
+    expect(await trade(c, b, "back", 10)).toMatchObject({ status: "ok" });
     const paused = stockIn(await look(a), b).halted_minutes!;
     expect(paused).toBeGreaterThan(59);
     expect(paused).toBeLessThanOrEqual(60);
@@ -300,32 +395,23 @@ describe("pausing after a big swing", () => {
     expect(await quote(a, b, "out", 1)).toMatchObject({ status: "halted" });
 
     // An hour later it trades normally, measured from where it paused.
-    execSql(`update public.members set halted_until = halted_until - interval '61 minutes', hype_updated_at = hype_updated_at - interval '61 minutes' where id = ${member(b)}`);
+    execSql(`update public.members set halted_until = halted_until - interval '61 minutes' where id = ${member(b)}`);
     execSql(`update public.price_points set at = at - interval '61 minutes' where stock_id = ${member(b)}`);
-    expect(await trade(a, b, "out", 5)).toMatchObject({ status: "ok" });
+    expect(await trade(a, b, "out", 20)).toMatchObject({ status: "ok" });
     expect(stockIn(await look(a), b).halted_minutes).toBeNull();
   });
 });
 
-describe("hype", () => {
-  it("cools off while nobody trades", async () => {
-    const { people: [a, b], trade, look, member } = await group(2);
-    await trade(a, b, "back", 20);
-    execSql(`update public.members set hype_updated_at = hype_updated_at - interval '3 days' where id = ${member(b)}`);
-    expect(stockIn(await look(a), b).price).toBeCloseTo(11, 2);
-  });
-});
-
 describe("delisting", () => {
-  it("cashes everyone out along the curve and stops trading", async () => {
+  it("cashes everyone out through the pool and stops trading", async () => {
     const { people: [a, b, c], trade, look, id } = await group(3);
-    await trade(a, b, "back", 10);
-    await trade(c, b, "back", 10);
+    const [first, second] = [await trade(a, b, "back", 10), await trade(c, b, "back", 10)];
     expect(await b.call("set_listed", { p_exchange: id, p_listed: false })).toBe("ok");
     const e = await look(a);
-    // 220 chips went in. Each holds half the shares, so each gets half.
-    expect(e.chips).toBeCloseTo(895 + 110, 1);
-    expect((await look(c)).chips).toBeCloseTo(885 + 110, 1);
+    // All 20 shares sell together, with no fee, and each holds half.
+    const half = Math.floor((amm("out", 20, { pool: 980, fee: 0 }).amount / 2) * 100) / 100;
+    expect(e.chips).toBeCloseTo(1000 - first.chips + half, 2);
+    expect((await look(c)).chips).toBeCloseTo(1000 - second.chips + half, 2);
     expect(e.holdings).toEqual([]);
     expect(stockIn(e, b).listed).toBe(false);
     expect(e.feed[0]).toMatchObject({ kind: "delisted", about: b.id });
@@ -370,7 +456,7 @@ describe("price history", () => {
     execSql(`update public.price_points set at = at - interval '5 hours' where stock_id = ${member(b)}`);
     await trade(a, b, "back", 10);
     const prices = stockIn(await look(a), b).history.map(([, price]) => Math.round(price * 100) / 100);
-    expect(prices).toEqual([10, 10, 11, 11]);
+    expect(prices).toEqual([10, 10, 10.2, 10.2]);
     expect(stockIn(await look(a), b).history.at(-1)![0]).toBe(0);
   });
 });

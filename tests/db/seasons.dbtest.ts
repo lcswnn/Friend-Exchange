@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { amm } from "./amm";
 import { admin, group, stockIn, type Person } from "./people";
 import { execSql } from "./sql";
 
@@ -38,8 +39,7 @@ describe("ending a season", () => {
     const [a, b, c] = g.people;
     await g.trade(b, c, "back", 10);
     await g.trade(a, c, "back", 10);
-    // Long enough for a's hype to cool by a cent. Any sooner, a and c are tied.
-    await new Promise((done) => setTimeout(done, 100));
+    // a paid more for the same shares, after b's order moved the price.
     const before = { a: await worth(g, a), b: await worth(g, b), c: await worth(g, c) };
     expect(before.b).toBeGreaterThan(before.c);
     expect(before.c).toBeGreaterThan(before.a);
@@ -57,7 +57,7 @@ describe("ending a season", () => {
     }
     expect([a, b, c].map((p) => (stockIn(e, p) as unknown as { badge: string | null }).badge)).toEqual(["last", "first", null]);
     expect(e.feed.find((f: { kind: string }) => f.kind === "season")).toMatchObject({ number: 1, about: b.id, last: [a.id] });
-    expect(await g.trade(a, b, "back", 5)).toMatchObject({ status: "ok", chips: 51.25 });
+    expect(await g.trade(a, b, "back", 5)).toMatchObject({ status: "ok", chips: amm("back", 5).total });
   });
 
   it("keeps badges only until the next season ends, and the history for good", async () => {

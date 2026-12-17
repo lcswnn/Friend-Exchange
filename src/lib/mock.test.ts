@@ -9,8 +9,9 @@ describe("the landing page's worked example", () => {
   it("follows the price rules", () => {
     expect(fundamentals).toBeCloseTo(priceRules.ipoPrice * (1 + propsPct / 100) * (1 + priceRules.news[news].up), 9);
     expect(propsPct).toBeCloseTo(movePreview([0.5, 0.5, 0.5], priceRules.betMax).hit, 9);
-    expect(hype).toBeCloseTo(1 + shares * priceRules.hypeStep, 9);
-    expect(hypeAfterHalfLife).toBeCloseTo(1 + (hype - 1) / 2, 9);
+    const depth = priceRules.poolDepth;
+    expect(hype).toBeCloseTo((depth / (depth - shares)) ** 2, 3);
+    expect(hypeAfterHalfLife).toBeCloseTo((depth / (depth - shares / 2)) ** 2, 3);
   });
 
   it("adds up to the price on the stock's card", () => {
