@@ -2,19 +2,24 @@ import "server-only";
 import { avatarFromSeed, avatarSchema } from "./avatar";
 import { bigMoves, lastEvent, type Person, type Social, type Exchange, type FeedItem, type Stock } from "./market";
 import type { NewsState } from "./news-rules";
+import type { PropDay, PropQuestion } from "./props";
 import { createClient } from "./supabase/server";
 import type { Teaser } from "./teaser";
 
 type MemberRow = {
   id: string; name: string; ticker: string; avatar: unknown; listed: boolean; price: number; net_worth: number;
-  halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; backers: number; history: [minutesAgo: number, price: number][];
+  halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; backers: number; shares_out: number; badge: "first" | "last" | null;
+  record: { week_hits: number; week: number; hits: number; total: number; streak: number };
+  history: [minutesAgo: number, price: number][];
 };
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
-  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption: string | null; /** Missing until 20261216000011_text_checks.sql has been run. */ caption_state?: "waiting" | "refused" | "unchecked" | null }
+  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; held: number | null; caption: string | null; /** Missing until 20261216000011_text_checks.sql has been run. */ caption_state?: "waiting" | "refused" | "unchecked" | null }
   | { kind: "chatter"; text: string; move: number }
+  | { kind: "props"; hits: number; legs: number; move: number }
+  | { kind: "season"; number: number; net_worth: number; last: string[] | null }
   | {
       kind: "news"; id: number; by: string; headline: string; direction: "up" | "down"; move: number; state: NewsState; open: boolean;
-      confirms: number; caps: number; needed: number; my_vote: "confirm" | "cap" | null; can_vote: boolean; statement: string | null;
+      confirms: number; caps: number; needed: number; my_vote: "confirm" | "cap" | null; can_vote: boolean; statement: string | null; poster_shares: number | null;
     }
   | { kind: "listed"; back: boolean }
   | { kind: "delisted" }
@@ -22,10 +27,17 @@ type FeedRow = { key: string; minutes_ago: number; about: string } & (
 /** Chatter notices from before there were other kinds don't say what they are. */
 type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; text: string });
 type ExchangeRow = {
-  id: string; name: string; code: string; chips: number; feed_seen: number;
+  id: string; name: string; code: string; /** Missing until 20261217000004_your_exchanges.sql has been run. */ owned?: boolean; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
   notices: NoticeRow[];
   blocked: string[];
+  riding: number; opens_in: number | null; open_hour: number; close_hour: number;
+  season: { number: number; ends_in: number };
+  seasons: { number: number; minutes_ago: number; results: { id: string; net_worth: number; badge: "first" | "last" }[] }[];
+  props: {
+    day: string; today: boolean; locks_in: number | null; questions: PropQuestion[];
+    slip: { stake: number; settled: boolean; legs: number | null; hits: number | null; paid: number | null; move: number | null } | null;
+  }[];
 };
 
 /** Every exchange the signed-in person is in, newest first. `me` is their account id. */
@@ -76,7 +88,7 @@ function readExchange(row: ExchangeRow): Exchange {
   // On a tie, the move goes above the trade that caused it.
   const feed = [...moves, ...row.feed.map(readFeedItem)].sort((a, b) => a.minutesAgo - b.minutesAgo);
   return {
-    id: row.id, name: row.name, code: row.code, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
+    id: row.id, name: row.name, code: row.code, owned: row.owned ?? false, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
     members: members.map((s) => ({ ...s, note: lastEvent(s.id, feed) })),
     notices: row.notices.map((n) => {
       const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
@@ -85,6 +97,12 @@ function readExchange(row: ExchangeRow): Exchange {
       return n.kind ? { ...notice, kind: n.kind, text: n.text } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
     }),
     blocked: row.blocked,
+    riding: row.riding, opensIn: row.opens_in, openHour: row.open_hour, closeHour: row.close_hour,
+    season: { number: row.season.number, endsIn: row.season.ends_in },
+    seasons: row.seasons.map((s) => ({ number: s.number, minutesAgo: s.minutes_ago, results: s.results.map((r) => ({ id: r.id, netWorth: r.net_worth, badge: r.badge })) })),
+    props: row.props.map(({ locks_in, slip, ...d }): PropDay => ({
+      ...d, locksIn: locks_in, slip: slip && { stake: slip.stake, settled: slip.settled, legs: slip.legs, hits: slip.hits, paid: slip.paid, movePct: slip.move === null ? null : slip.move * 100 },
+    })),
   };
 }
 
@@ -97,6 +115,9 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
     avatar: avatar.success ? avatar.data : avatarFromSeed(row.ticker),
     listed: row.listed,
     backers: row.backers,
+    sharesOut: row.shares_out,
+    record: { weekHits: row.record.week_hits, week: row.record.week, hits: row.record.hits, total: row.record.total, streak: row.record.streak },
+    badge: row.badge,
     netWorth: net_worth,
     haltedMinutes: halted_minutes,
     pileOn: row.pile_on,
@@ -111,14 +132,15 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
 function readFeedItem({ minutes_ago, ...row }: FeedRow): FeedItem {
   const item = { ...row, minutesAgo: minutes_ago };
   if (item.kind === "trade") {
-    const { caption, caption_state, ...trade } = item;
-    return { ...trade, caption: caption ?? undefined, captionState: caption_state ?? undefined };
+    const { caption, caption_state, held, ...trade } = item;
+    return { ...trade, held: held ?? undefined, caption: caption ?? undefined, captionState: caption_state ?? undefined };
   }
   if (item.kind === "news") {
-    const { move, my_vote, can_vote, statement, ...news } = item;
-    return { ...news, changePct: move * 100, myVote: my_vote, canVote: can_vote, statement: statement ?? undefined };
+    const { move, my_vote, can_vote, statement, poster_shares, ...news } = item;
+    return { ...news, changePct: move * 100, myVote: my_vote, canVote: can_vote, statement: statement ?? undefined, invested: poster_shares === null ? undefined : poster_shares > 0 };
   }
-  if (item.kind === "chatter") return { ...item, changePct: item.move * 100 };
+  if (item.kind === "season") return { ...item, netWorth: item.net_worth, last: item.last ?? [] };
+  if (item.kind === "chatter" || item.kind === "props") return { ...item, changePct: item.move * 100 };
   return item;
 }
 

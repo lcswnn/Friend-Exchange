@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { dayChange, pointsIn, priceOf, whyMoved, type Stock } from "@/lib/market";
+import { priceRules } from "@/lib/price-rules";
 import { Change } from "./Change";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { AddFriend } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { Report } from "./Report";
+import { Record, SeasonBadge } from "./Badges";
 import { ChartWithRanges } from "./StockChart";
 import { TradePanel } from "./TradePanel";
 
@@ -30,8 +32,10 @@ export function StockPanel() {
             <h1 className="text-4xl leading-tight wrap-break-word">{viewing.name}</h1>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <span className="font-mono text-xl font-bold">${viewing.ticker}</span>
+              <SeasonBadge badge={viewing.badge} />
               {viewing.id !== me && <AddFriend key={viewing.id} person={viewing} />}
             </p>
+            <Record stock={viewing} className="block text-lg leading-snug" />
           </div>
         </div>
         {viewing.listed && <Price stock={viewing} />}
@@ -40,10 +44,10 @@ export function StockPanel() {
         <>
           <p className="mb-4 text-xl leading-snug wrap-break-word">{whyMoved(viewing, exchange.feed)}</p>
           <ChartWithRanges stock={viewing} />
-          {aiOn && !viewing.frozen && !viewing.blocksMe && (
+          {aiOn && viewing.id !== me && !viewing.frozen && !viewing.blocksMe && (
             <p className="mt-4 text-lg">
               <Link href="/feed" className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
-                {viewing.id === me ? "Got news about yourself?" : `Got news about ${viewing.name}?`}
+                Got gossip about {viewing.name}?
               </Link>
             </p>
           )}
@@ -80,7 +84,7 @@ function KeyNumbers({ stock }: { stock: Stock }) {
   const rows = [
     ["Day high", `$${Math.max(...day).toFixed(2)}`],
     ["Day low", `$${Math.min(...day).toFixed(2)}`],
-    ["Backers", String(stock.backers)],
+    ["Shares taken", `${stock.sharesOut} of ${priceRules.sharesPerStock}`],
   ];
   return (
     <dl className="mt-6 grid grid-cols-3 gap-x-4">

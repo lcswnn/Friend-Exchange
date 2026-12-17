@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { Patrick_Hand, Space_Mono } from "next/font/google";
 import { Suspense } from "react";
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <ScrollToTop />
         </Suspense>
         {children}
+        <Analytics />
       </body>
     </html>
   );

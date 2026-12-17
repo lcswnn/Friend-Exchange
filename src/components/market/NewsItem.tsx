@@ -51,7 +51,9 @@ export function NewsItem({ item, about, by }: { item: News; about: Stock; by: St
         )}
         {item.canVote && <Vote item={item} />}
         <p className="mt-1 text-lg">
-          {by.id === me ? "You" : by.name} posted this, <span className="whitespace-nowrap">{ago(item.minutesAgo)}</span>
+          {by.id === me ? "You" : by.name}
+          {item.invested !== undefined && by.id !== about.id && (item.invested ? <>, a <b className="font-mono text-base">${about.ticker}</b> shareholder,</> : <>, with no <b className="font-mono text-base">${about.ticker}</b> shares,</>)} posted this{" "}
+          <span className="whitespace-nowrap">{ago(item.minutesAgo)}</span>
           {by.id !== me && <Report person={by} news={item.id} before={dot} />}
         </p>
         {about.id === me && by.id !== me && !item.statement && aiOn && <Reply news={item.id} />}

@@ -49,9 +49,11 @@ export const priceExample = {
   news: "major",
   newsText: "the half marathon",
   shares: 30,
-  fundamentals: 11,
+  /** Three 50/50 picks, all right, at the biggest bet. */
+  propsPct: 8,
+  fundamentals: 11.07,
   hype: 1.3,
-  market: 0.993,
+  market: 0.987,
   price: 14.2,
   hypeAfterHalfLife: 1.15,
 } as const;
@@ -71,15 +73,17 @@ export type SampleFeedItem =
       shares: number;
       caption: string;
     }
+  | { kind: "props"; who: string; ticker: string; hits: number; legs: number; changePct: number }
   | { kind: "chatter"; text: string; ticker: string; changePct: number };
 
 export const sampleFeed: SampleFeedItem[] = [
+  { kind: "props", who: "Jake", ticker: "JAKE", hits: 3, legs: 3, changePct: 8 },
   {
     kind: "news",
     headline: "$JAKE SURGES AFTER LONG-DELAYED HALF MARATHON FINALLY SHIPS",
     detail: "Confirmed by 2 friends",
     ticker: "JAKE",
-    changePct: 10,
+    changePct: 2.5,
   },
   {
     kind: "trade",
@@ -92,30 +96,38 @@ export const sampleFeed: SampleFeedItem[] = [
     kind: "chatter",
     text: "A retired dentist in Tampa dumped 40 shares of $DEV after mistaking it for a crypto coin.",
     ticker: "DEV",
-    changePct: -4.2,
+    changePct: -1.8,
   },
 ];
 
 export const faqs: { q: string; a: string }[] = [
   {
     q: "Is this real money?",
-    a: "No. It's play chips only. Everyone starts with 1,000 chips in each exchange they join. Chips are never bought, sold, or cashed out.",
+    a: "No. It's play chips only. Everyone starts each week with 1,000 chips in every exchange they're in. Chips are never bought, sold, or cashed out.",
+  },
+  {
+    q: "What are props?",
+    a: "Up to three yes or no questions a day, like whether it'll hit 45° in Boston. Everyone gets the same ones, and your friends' picks stay hidden until picks lock at noon Eastern. Right picks win chips, long shots win more, and how you do moves your own stock. Skip a day and nothing happens.",
+  },
+  {
+    q: "What happens on Sunday?",
+    a: "The season ends at 8pm. Whoever has the most wins, whoever has the least wears a silly badge for a week, and everyone goes back to 1,000 chips and a $10 stock. Your pick record sticks around.",
   },
   {
     q: "Can someone list me without asking?",
     a: "No. Only you can list yourself, by claiming your ticker. You can delist anytime with one tap, and anyone backing you gets their shares cashed out.",
   },
   {
-    q: "What news is off-limits?",
+    q: "What gossip is off-limits?",
     a: 'Health, breakups, bodies, money, job losses, and anything about race, ethnicity, nationality, religion, gender identity, sexual orientation, or disability. Those posts get rejected: "This one\'s off the exchange."',
   },
   {
     q: "What stops everyone piling on one person?",
-    a: "Bad news moves nothing until friends confirm it, and news can drop a stock at most 10% a day. A sudden sell-off with no news behind it pauses trading and quietly tells the owner, who can freeze their stock or block people.",
+    a: "Bad news moves nothing until friends confirm it, and gossip can drop a stock at most 4% a day. Nobody can have more than 33 of your 100 shares. A sudden sell-off with nothing behind it pauses trading and quietly tells the owner, who can freeze their stock or block people.",
   },
   {
     q: "What's Street chatter?",
-    a: "Every so often, made-up traders push a stock up or down 2–5% for ridiculous reasons, and the owner gets a notification. The joke is always about the made-up trader, never about you.",
+    a: "Once a day, made-up traders push your stock up or down 1–2% for a ridiculous reason. The joke is always about the made-up trader, never about you.",
   },
   {
     q: "Who can see my exchange?",

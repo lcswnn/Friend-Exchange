@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { priceExample, sampleStocks } from "./mock";
 import { priceRules } from "./price-rules";
+import { movePreview } from "./props";
 
 describe("the landing page's worked example", () => {
-  const { ticker, news, shares, fundamentals, hype, market, price, hypeAfterHalfLife } = priceExample;
+  const { ticker, news, propsPct, shares, fundamentals, hype, market, price, hypeAfterHalfLife } = priceExample;
 
   it("follows the price rules", () => {
-    expect(fundamentals).toBeCloseTo(priceRules.ipoPrice * (1 + priceRules.news[news].up), 9);
+    expect(fundamentals).toBeCloseTo(priceRules.ipoPrice * (1 + propsPct / 100) * (1 + priceRules.news[news].up), 9);
+    expect(propsPct).toBeCloseTo(movePreview([0.5, 0.5, 0.5], priceRules.betMax).hit, 9);
     expect(hype).toBeCloseTo(1 + shares * priceRules.hypeStep, 9);
     expect(hypeAfterHalfLife).toBeCloseTo(1 + (hype - 1) / 2, 9);
   });

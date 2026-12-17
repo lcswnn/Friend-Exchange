@@ -90,23 +90,27 @@ describe("news", () => {
   const apply = (now: number, open: number, f: number) => num(`private.news_fundamentals(${now}, ${open}, ${f})`);
 
   it("moves by the tier table", () => {
-    expect(factor("'major', 'up', 0, 1")).toBeCloseTo(1.1, 9);
-    expect(factor("'solid', 'down', 0, 1")).toBeCloseTo(0.97, 9);
+    expect(factor("'major', 'up', 0, 1")).toBeCloseTo(1.025, 9);
+    expect(factor("'solid', 'down', 0, 1")).toBeCloseTo(0.99, 9);
   });
 
   it("moves a quarter as a rumor, then the rest once confirmed", () => {
     const rumor = factor("'major', 'up', 0, private.rule('rumor')");
-    expect(rumor).toBeCloseTo(1.025, 9);
-    expect(rumor * factor("'major', 'up', private.rule('rumor'), 1")).toBeCloseTo(1.1, 9);
+    expect(rumor).toBeCloseTo(1.00625, 9);
+    expect(rumor * factor("'major', 'up', private.rule('rumor'), 1")).toBeCloseTo(1.025, 9);
+  });
+
+  it("never moves more than 3% for one post", () => {
+    for (const tier of ["minor", "solid", "major", "legendary"]) for (const way of ["up", "down"]) expect(Math.abs(factor(`'${tier}', '${way}', 0, 1`) - 1)).toBeLessThanOrEqual(0.03 + 1e-9);
   });
 
   it("refuses a made-up tier", () => {
     expect(() => factor("'galactic', 'up', 0, 1")).toThrow(/No price rule/);
   });
 
-  it("stops at +20% and −10% of where the day opened", () => {
-    expect(apply(11.5, 10, 1.2)).toBeCloseTo(12, 9);
-    expect(apply(9.3, 10, 0.9)).toBeCloseTo(9, 9);
+  it("stops at +6% and −4% of where the day opened", () => {
+    expect(apply(10.5, 10, 1.2)).toBeCloseTo(10.6, 9);
+    expect(apply(9.7, 10, 0.9)).toBeCloseTo(9.6, 9);
     expect(apply(10, 10, 1.05)).toBeCloseTo(10.5, 9);
   });
 
@@ -174,19 +178,18 @@ describe("daily ticks", () => {
 });
 
 describe("Street chatter", () => {
-  it("hits about 1 stock in 5 a day, 2–5% either way, between 9am and 10pm", () => {
+  it("hits every stock once a day, 1–2% either way, between 8am and 8pm", () => {
     const c = row(`
       select count(*) as hits, count(*) filter (where move > 0) as ups,
         min(abs(move)) as smallest, max(abs(move)) as biggest, min(minute) as first, max(minute) as last
       from generate_series(1, 5000) s, private.chatter_roll('stock-' || s)`);
-    expect(c.hits / 5000).toBeGreaterThan(0.17);
-    expect(c.hits / 5000).toBeLessThan(0.23);
+    expect(c.hits).toBe(5000);
     expect(c.ups / c.hits).toBeGreaterThan(0.43);
     expect(c.ups / c.hits).toBeLessThan(0.57);
-    expect(c.smallest).toBeGreaterThanOrEqual(0.02);
-    expect(c.biggest).toBeLessThanOrEqual(0.05);
-    expect(c.first).toBeGreaterThanOrEqual(9 * 60);
-    expect(c.last).toBeLessThan(22 * 60);
+    expect(c.smallest).toBeGreaterThanOrEqual(0.01);
+    expect(c.biggest).toBeLessThanOrEqual(0.02);
+    expect(c.first).toBeGreaterThanOrEqual(8 * 60);
+    expect(c.last).toBeLessThan(20 * 60);
   });
 
   it("moves the market, flipping if it would cross 0.90 or 1.10", () => {

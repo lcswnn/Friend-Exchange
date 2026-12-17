@@ -53,7 +53,7 @@ describe("deleting your account", () => {
     expect(e.feed.map((f: { kind: string }) => f.kind)).toEqual(["listed", "listed"]);
     expect(e.notices).toEqual([]);
     expect(JSON.stringify(e)).not.toMatch(/secret|MARATHON/);
-    expect(stockIn(e, b).price).toBeCloseTo(11, 1);
+    expect(stockIn(e, b).price).toBeCloseTo(10.25, 1);
   });
 
   it("removes the login too, so the same email can start over", async () => {

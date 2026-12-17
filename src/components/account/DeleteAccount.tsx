@@ -46,7 +46,7 @@ export function DeleteAccount({ ticker, quiet = false }: { ticker: string; quiet
       <ul className="mt-2 mb-5 list-disc space-y-1 pl-6 text-xl leading-snug">
         {!quiet && (
           <>
-            <li>Your stock, chips, trades, and news disappear from every exchange. An exchange with only you in it goes too.</li>
+            <li>Your stock, chips, trades, picks, and gossip disappear from every exchange. An exchange with only you in it goes too.</li>
             <li>Friends backing you get their shares cashed out.</li>
           </>
         )}

@@ -10,12 +10,22 @@ function FeedItem({ item, i }: { item: SampleFeedItem; i: number }) {
     return (
       <Sketch as="li" seed={`feed-${i}`} fill="#FFFFFF" className="p-4">
         <p className="font-mono text-xs tracking-widest uppercase">
-          News · {item.detail}
+          Gossip · {item.detail}
         </p>
         <p className="mt-1 font-mono text-base font-bold leading-snug sm:text-lg">
           {item.headline}
         </p>
         <Change pct={item.changePct} className="mt-1 inline-block text-sm" />
+      </Sketch>
+    );
+  }
+  if (item.kind === "props") {
+    return (
+      <Sketch as="li" seed={`feed-${i}`} fill={theme.paper} className="p-4">
+        <p className="text-xl">
+          <span className="font-bold">{item.who}</span> went {item.hits} for {item.legs} on props,{" "}
+          <span className="font-mono font-bold">${item.ticker}</span> <Change pct={item.changePct} className="text-base" />
+        </p>
       </Sketch>
     );
   }

@@ -126,14 +126,16 @@ describe("backing", () => {
   it("charges what the quote said", async () => {
     const { people: [a, b], trade, quote } = await group(2);
     const q = await quote(a, b, "back", 7);
-    expect(q).toMatchObject({ status: "ok", max: 73 });
+    expect(q).toMatchObject({ status: "ok", max: 33, full: true });
     expect(q.price_after).toBeCloseTo(10.7, 4);
     expect((await trade(a, b, "back", 7, { p_shown: q.chips })).chips).toBeCloseTo(q.chips, 2);
   });
 
   it("lets you spend down to nothing but never below", async () => {
-    const { people: [a, b], trade, quote, look } = await group(2);
-    const { max } = await quote(a, b, "back", 1);
+    const { people: [a, b], trade, quote, look, member } = await group(2);
+    execSql(`update public.members set chips = 200 where id = ${member(a)}`);
+    const { max, full } = await quote(a, b, "back", 1);
+    expect(full).toBe(false);
     expect(await trade(a, b, "back", max + 1)).toEqual({ status: "no_chips" });
     expect(await trade(a, b, "back", max)).toMatchObject({ status: "ok" });
     expect((await look(a)).chips).toBeGreaterThanOrEqual(0);
@@ -183,10 +185,77 @@ describe("backing", () => {
   });
 
   it("never spends the same chips twice", async () => {
-    const { people: [a, b, c], trade, look } = await group(3);
-    const both = await Promise.all([trade(a, b, "back", 40), trade(a, c, "back", 70)]);
+    const { people: [a, b, c], trade, look, member } = await group(3);
+    execSql(`update public.members set chips = 400 where id = ${member(a)}`);
+    const both = await Promise.all([trade(a, b, "back", 30), trade(a, c, "back", 30)]);
     expect(both.map((t) => t.status).sort()).toEqual(["no_chips", "ok"]);
     expect((await look(a)).chips).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("how many shares there are", () => {
+  it("stops one person at 33, and everyone together at 100", async () => {
+    const { people: [a, b, c, d, e], trade, quote, look, member } = await group(5);
+    // Buying this much would pause trading, so every pause ends right away.
+    const back = async (p: typeof a, shares: number) => {
+      const done = await trade(p, b, "back", shares);
+      execSql(`update public.members set halted_until = null, chips = 1000 where id in (${member(b)}, ${member(p)})`);
+      return done;
+    };
+    expect(await back(a, 34)).toEqual({ status: "no_room" });
+    expect(await back(a, 20)).toMatchObject({ status: "ok" });
+    expect(await back(a, 14)).toEqual({ status: "no_room" });
+    expect(await back(a, 13)).toMatchObject({ status: "ok", shares: 33 });
+    expect(await quote(a, b, "back", 1)).toMatchObject({ max: 0, full: true });
+    for (const p of [c, d]) expect(await back(p, 33)).toMatchObject({ status: "ok" });
+    expect(await back(e, 2)).toEqual({ status: "no_room" });
+    expect(await back(e, 1)).toMatchObject({ status: "ok" });
+    expect(stockIn(await look(a), b)).toMatchObject({ shares_out: 100 });
+    // Backing out makes room again.
+    expect(await trade(a, b, "out", 5)).toMatchObject({ status: "ok" });
+    execSql(`update public.members set halted_until = null where id = ${member(b)}`);
+    expect(await back(e, 5)).toMatchObject({ status: "ok" });
+  });
+
+  it("holds when two people want the last ones at the same moment", async () => {
+    const { people: [a, b, c, d], trade, member } = await group(4);
+    for (const p of [a, c]) execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(p)}, ${member(b)}, ${p === a ? 33 : 32}, 1)`);
+    execSql(`insert into public.holdings (member_id, stock_id, shares, paid) values (${member(b)}, ${member(b)}, 34, 1)`);
+    const both = await Promise.all([trade(c, b, "back", 1), trade(d, b, "back", 1)]);
+    expect(both.map((t) => t.status).sort()).toEqual(["no_room", "ok"]);
+  });
+
+  it("says in the feed how many someone was left with", async () => {
+    const { people: [a, b], trade, look } = await group(2);
+    await trade(a, b, "back", 10);
+    await trade(a, b, "out", 4);
+    await trade(a, b, "out", 6);
+    expect((await look(b)).feed.slice(0, 3)).toMatchObject([{ side: "out", shares: 6, held: 0 }, { side: "out", shares: 4, held: 6 }, { side: "back", shares: 10, held: 10 }]);
+  });
+});
+
+describe("trading hours", () => {
+  const opens = (id: string, at: string) => execSql(`select coalesce(round(private.opens_in('${id}', '${at}'))::text, 'open')`);
+  it("run 8am to 8pm in the exchange's own time zone", async () => {
+    const { id } = await group(1);
+    execSql(`update public.exchanges set open_hour = default, close_hour = default, time_zone = 'America/Chicago' where id = '${id}'`);
+    // Chicago is 6 hours behind in winter.
+    expect(opens(id, "2027-01-12 13:59Z")).toBe("1");
+    expect(opens(id, "2027-01-12 14:00Z")).toBe("open");
+    expect(opens(id, "2027-01-13 01:59Z")).toBe("open");
+    expect(opens(id, "2027-01-13 02:00Z")).toBe("720");
+    expect(opens(id, "2027-01-13 06:30Z")).toBe("450");
+  });
+
+  it("refuses trades while closed, but still shows the price", async () => {
+    const { people: [a, b], id, trade, quote, look } = await group(2);
+    await trade(a, b, "back", 5);
+    // An hour that isn't this one, wherever the clock is.
+    execSql(`update public.exchanges set open_hour = h, close_hour = h + 1 from (select case when extract(hour from now() at time zone 'America/Chicago') < 12 then 22 else 2 end as h) x where id = '${id}'`);
+    expect(await trade(a, b, "back", 1)).toEqual({ status: "closed" });
+    expect(await trade(a, b, "out", 1)).toEqual({ status: "closed" });
+    expect(await quote(a, b, "back", 1)).toMatchObject({ status: "closed", chips: expect.any(Number) });
+    expect((await look(a)).opens_in).toBeGreaterThan(0);
   });
 });
 
@@ -221,7 +290,7 @@ describe("backing out", () => {
 describe("pausing after a big swing", () => {
   it("stops trading for an hour past 40%, then lets it start again", async () => {
     const { people: [a, b, c], trade, quote, look, member } = await group(3);
-    expect(await trade(a, b, "back", 40)).toMatchObject({ status: "ok" });
+    for (const [p, shares] of [[a, 30], [c, 10]] as const) expect(await trade(p, b, "back", shares)).toMatchObject({ status: "ok" });
     expect(stockIn(await look(a), b).halted_minutes).toBeNull();
     expect(await trade(c, b, "back", 5)).toMatchObject({ status: "ok" });
     const paused = stockIn(await look(a), b).halted_minutes!;

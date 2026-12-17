@@ -14,28 +14,27 @@ async function quietGroup(size: number) {
   /** Runs the job at one moment, or every 15 minutes from one moment to another. */
   const run = (from: string, to = from) =>
     void execSql(`select count(private.run_market(t, '${g.id}')) from generate_series(timestamptz '${from}Z', '${to}Z', '15 minutes') t`);
+  /** The same with no Street chatter, to see the ticks alone. It's back before anyone else could notice. */
+  const calm = (from: string, to = from) =>
+    void execSql(`do $do$ declare v_chatter text := pg_get_functiondef('private.chatter_roll(text)'::regprocedure); begin
+      create or replace function private.chatter_roll(p_seed text) returns table (minute int, move float8) language sql immutable set search_path = '' as 'select 0, 0::float8 where false';
+      perform private.run_market(t, '${g.id}') from generate_series(timestamptz '${from}Z', '${to}Z', '15 minutes') t;
+      execute v_chatter;
+    end $do$`);
   const state = (p: Person) => row(`select id, market, hype, tick_day, tick_open, tick_part from public.members where id = ${g.member(p)}`);
   const points = (p: Person, reason: string) =>
     row(`select count(*) as n, min(price) as low, max(price) as high from public.price_points where stock_id = ${g.member(p)} and reason = '${reason}'`);
   const roll = (day: string, p: Person) => `private.chatter_roll(private.day_seed(${g.member(p)}, '${day}'))`;
-  /** The first day from DAY on when this stock does, or doesn't, get Street chatter. */
-  const dayWith = (p: Person, chatter: boolean) =>
-    execSql(`select to_char(d, 'YYYY-MM-DD') from generate_series(date '${DAY}', date '${DAY}' + 200, '1 day') d
-      where ${chatter ? "" : "not"} exists (select 1 from private.chatter_roll(private.day_seed(${g.member(p)}, d::date))) order by d limit 1`);
   const next = (day: string) => execSql(`select to_char(date '${day}' + 1, 'YYYY-MM-DD')`);
   const events = (p: Person) => Number(execSql(`select count(*) from public.market_events where stock_id = ${g.member(p)}`));
-  /** Sends the stock through a whole day that has chatter. */
-  const chatterDay = (p: Person) => {
-    const day = dayWith(p, true);
-    run(`${day} 00:00`, `${day} 23:45`);
-    return day;
-  };
-  return { ...g, run, state, points, roll, dayWith, next, events, chatterDay };
+  /** Sends every stock through a whole day, Street chatter and all. */
+  const chatterDay = () => run(`${DAY} 00:00`, `${DAY} 23:45`);
+  return { ...g, run, calm, state, points, roll, next, events, chatterDay };
 }
 
 describe("the 15-minute job", () => {
   it("is scheduled, along with the nightly tidy", () => {
-    expect(execSql("select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job where active")).toBe("market * * * * *, thin-prices 10 4 * * *");
+    expect(execSql("select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job where active")).toBe("market * * * * *, props * * * * *, seasons * * * * *, thin-prices 10 4 * * *");
   });
 
   it("only sets a new stock's clock the first time, so joining doesn't move you", async () => {
@@ -46,10 +45,10 @@ describe("the 15-minute job", () => {
   });
 
   it("walks a stock through its day within ±1%, ending where that day's path ends", async () => {
-    const { people: [a], run, state, points, dayWith, next } = await quietGroup(1);
-    const day = dayWith(a, false);
-    run(`${day} 00:00`, `${day} 23:45`);
-    run(`${next(day)} 00:00`);
+    const { people: [a], calm, state, points, next } = await quietGroup(1);
+    const day = DAY;
+    calm(`${day} 00:00`, `${day} 23:45`);
+    calm(`${next(day)} 00:00`);
     const ticks = points(a, "tick");
     expect(ticks.n).toBe(96);
     expect(ticks.low).toBeGreaterThanOrEqual(9.9);
@@ -61,25 +60,25 @@ describe("the 15-minute job", () => {
   });
 
   it("does nothing the second time it runs for the same moment", async () => {
-    const { people: [a], run, state, points, dayWith } = await quietGroup(1);
-    const day = dayWith(a, false);
-    run(`${day} 00:00`);
-    run(`${day} 06:00`);
+    const { people: [a], calm, state, points } = await quietGroup(1);
+    const day = DAY;
+    calm(`${day} 00:00`);
+    calm(`${day} 06:00`);
     const before = state(a);
-    run(`${day} 06:00`);
-    run(`${day} 05:00`);
+    calm(`${day} 06:00`);
+    calm(`${day} 05:00`);
     expect(state(a)).toEqual(before);
     expect(points(a, "tick").n).toBe(1);
   });
 
   it("catches up after missed runs, even across midnight", async () => {
-    const { people: [a], run, state, dayWith, next } = await quietGroup(1);
-    const day = dayWith(a, false);
-    run(`${day} 00:00`);
-    run(`${day} 15:00`);
+    const { people: [a], calm, state, next } = await quietGroup(1);
+    const day = DAY;
+    calm(`${day} 00:00`);
+    calm(`${day} 15:00`);
     const path = (part: number) => Number(execSql(`select private.tick_path(private.day_seed('${state(a).id}', '${day}'), 1, ${part})`));
     expect(state(a).market).toBeCloseTo(path(0.625), 9);
-    run(`${next(day)} 07:00`);
+    calm(`${next(day)} 07:00`);
     expect(state(a).tick_open).toBeCloseTo(path(1), 9);
   });
 
@@ -93,24 +92,24 @@ describe("the 15-minute job", () => {
   });
 
   it("leaves paused and delisted stocks alone", async () => {
-    const { people: [a, b], id, run, state, points, member, dayWith } = await quietGroup(2);
-    const day = dayWith(a, false);
-    run(`${day} 00:00`);
+    const { people: [a, b], id, calm, state, points, member } = await quietGroup(2);
+    const day = DAY;
+    calm(`${day} 00:00`);
     execSql(`update public.members set halted_until = '${day} 13:00Z' where id = ${member(a)}`);
     await b.call("set_listed", { p_exchange: id, p_listed: false });
-    run(`${day} 12:00`);
+    calm(`${day} 12:00`);
     expect([state(a).market, state(b).market]).toEqual([1, 1]);
-    run(`${day} 13:00`);
+    calm(`${day} 13:00`);
     expect(state(a).market).not.toBe(1);
     expect(points(b, "tick").n).toBe(0);
   });
 
   it("leaves hype and chips to trading", async () => {
-    const { people: [a, b], run, state, trade, look, dayWith } = await quietGroup(2);
+    const { people: [a, b], calm, state, trade, look } = await quietGroup(2);
     await trade(a, b, "back", 10);
     const chips = (await look(a)).chips;
-    const day = dayWith(b, false);
-    run(`${day} 00:00`, `${day} 06:00`);
+    const day = DAY;
+    calm(`${day} 00:00`, `${day} 06:00`);
     expect(state(b).hype).toBeCloseTo(1.1, 9);
     expect((await look(a)).chips).toBe(chips);
   });
@@ -119,12 +118,12 @@ describe("the 15-minute job", () => {
 describe("Street chatter", () => {
   it("moves the stock once, with a reason, and says so in the feed", async () => {
     const { people: [a, b], look, events, chatterDay, points, member } = await quietGroup(2);
-    chatterDay(a);
+    chatterDay();
     expect(events(a)).toBe(1);
     expect(points(a, "chatter").n).toBe(1);
     const event = row(`select move, text, line, created_at from public.market_events where stock_id = ${member(a)}`);
-    expect(Math.abs(event.move)).toBeGreaterThanOrEqual(0.02 - 1e-9);
-    expect(Math.abs(event.move)).toBeLessThanOrEqual(0.05 + 1e-9);
+    expect(Math.abs(event.move)).toBeGreaterThanOrEqual(0.01 - 1e-9);
+    expect(Math.abs(event.move)).toBeLessThanOrEqual(0.02 + 1e-9);
     expect(event.text).toContain(`$${a.ticker}`);
     expect(event.text).not.toMatch(/[{}]/);
     expect(event.text[0]).toBe(event.text[0].toUpperCase());
@@ -140,8 +139,8 @@ describe("Street chatter", () => {
   });
 
   it("happens at its own time of day", async () => {
-    const { people: [a], run, roll, dayWith, member } = await quietGroup(1);
-    const day = dayWith(a, true);
+    const { people: [a], run, roll, member } = await quietGroup(1);
+    const day = DAY;
     run(`${day} 00:00`, `${day} 23:45`);
     const minute = Number(execSql(`select minute from ${roll(day, a)}`));
     const late = Number(execSql(`select extract(epoch from created_at - '${day} 00:00Z') / 60 from public.market_events where stock_id = ${member(a)}`)) - minute;
@@ -151,7 +150,7 @@ describe("Street chatter", () => {
 
   it("tells only the person it's about, until they've read it", async () => {
     const { people: [a, b], id, look, chatterDay, member } = await quietGroup(2);
-    chatterDay(a);
+    chatterDay();
     const text = execSql(`select text from public.market_events where stock_id = ${member(a)}`);
     expect((await look(a)).notices).toMatchObject([{ text, read: false }]);
     const others = (await look(b)).notices.map((n: { text: string }) => n.text);
@@ -176,8 +175,8 @@ describe("Street chatter", () => {
   });
 
   it("stays quiet, and moves nothing, if there are no jokes", async () => {
-    const { people: [a], id, dayWith, member } = await quietGroup(1);
-    const day = dayWith(a, true);
+    const { people: [a], id, member } = await quietGroup(1);
+    const day = DAY;
     const out = execSql(`
       begin; delete from private.chatter_lines;
       select count(private.run_market(t, '${id}')) from generate_series(timestamptz '${day} 00:00Z', '${day} 23:45Z', '15 minutes') t;
@@ -189,8 +188,8 @@ describe("Street chatter", () => {
   });
 
   it("counts toward the 40% pause", async () => {
-    const { people: [a], run, dayWith, member } = await quietGroup(1);
-    const day = dayWith(a, true);
+    const { people: [a], run, member } = await quietGroup(1);
+    const day = DAY;
     run(`${day} 00:00`);
     execSql(`insert into public.price_points (stock_id, at, price, fundamentals, hype, market, reason) values (${member(a)}, '${day} 00:00Z', 5, 5, 1, 1, 'tick')`);
     run(`${day} 00:15`, `${day} 22:00`);

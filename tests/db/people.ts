@@ -78,6 +78,8 @@ export async function group(size: number) {
   for (let i = 0; i < size; i++) people.push(await trader(`Person ${"ABCDEFG"[i]}`));
   const { status, id, code } = await people[0].call("create_exchange", { p_name: "Group chat", p_time_zone: "America/Chicago" });
   expect(status).toBe("ok");
+  // Open all day, so the tests pass at any hour.
+  execSql(`update public.exchanges set open_hour = 0, close_hour = 24 where id = '${id}'`);
   for (const p of people.slice(1)) expect(await p.call("join_exchange", { p_code: code })).toEqual({ status: "ok", id });
   const look = async (p: Person) => (await p.call("my_market")).exchanges.find((e: { id: string }) => e.id === id);
   /** A reason passes its check right away, as if our server had asked the AI. */

@@ -143,8 +143,8 @@ describe("a pile-on", () => {
   });
 
   it("isn't what a big price swing is called", async () => {
-    const g = await group(2);
-    await g.trade(g.people[0], g.people[1], "back", 45);
+    const g = await group(3);
+    for (const p of [g.people[0], g.people[2]]) await g.trade(p, g.people[1], "back", 23);
     expect(await seen(g, g.people[0], g.people[1])).toMatchObject({ pile_on: false, halted_minutes: expect.closeTo(60, 0) });
   });
 });
