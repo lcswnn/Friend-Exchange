@@ -21,14 +21,14 @@ const factors = [
   {
     name: "Hype",
     tag: "what your friends think",
-    body: "Starts at 1. Every share backed pushes it up, and every share sold pulls it down. It can't drop below 1.",
+    body: `Starts at 1. Each stock has a pool of ${rules.poolDepth.toLocaleString("en-US")} shares. Backing takes shares out and selling puts them back, and hype is (${rules.poolDepth.toLocaleString("en-US")} ÷ shares left)², so every share costs a bit more than the last.`,
     value: `× ${jake.hype.toFixed(2)}`,
-    why: `${jake.shares} shares backed, +${rules.hypeStep} each`,
+    why: `${jake.shares} shares backed, so ${(rules.poolDepth - jake.shares).toLocaleString("en-US")} left in the pool`,
   },
   {
     name: "Market",
     tag: "the world keeps turning",
-    body: `Starts at 1 and drifts by itself. It can't go more than ${pct(rules.marketMax - 1)} from what you and your friends made the price.`,
+    body: `Starts at 1 and moves by itself, all day. It stays between ×${rules.marketMin} and ×${rules.marketMax} of what you and your friends made the price.`,
     value: `× ${jake.market.toFixed(3)}`,
     why: "a slightly slow week",
   },
@@ -37,15 +37,15 @@ const factors = [
 const tugs = [
   {
     name: "Hype cools off",
-    body: `With nobody trading, hype slides back toward 1. Half the extra is gone every ${rules.hypeHalfLifeDays} days, so $${jake.ticker}'s ${jake.hype.toFixed(2)} would cool to ${jake.hypeAfterHalfLife.toFixed(2)}.`,
+    body: `With nobody trading, shares drift back into the pool. Half the shares taken out are back every ${rules.premiumHalfLifeHours / 24} days, so $${jake.ticker}'s ${jake.hype.toFixed(2)} would cool to ${jake.hypeAfterHalfLife.toFixed(2)}.`,
   },
   {
-    name: "Daily ticks",
-    body: `Every stock wanders up and down all day, at most ${pct(rules.tickMax)} from where it opened. The further the market has drifted from 1, the harder it gets pulled back.`,
+    name: "Always moving",
+    body: `Every ${rules.stepMinutes} minutes, every stock takes a small random step. Some people's stocks swing more than others, and a stock on a run tends to keep going for a while. The further it drifts from 1, the harder it gets pulled back.`,
   },
   {
     name: "Street chatter",
-    body: `Once a day, made-up traders move every stock ${pct(rules.chatterMin)} to ${pct(rules.chatterMax)}, up or down. That fades over the following days.`,
+    body: `Up to ${rules.eventsPerDay} times a day in trading hours, made-up traders jolt a stock, usually ${pct(rules.events.small.min)} to ${pct(rules.events.small.max)} and once in a while up to ${pct(rules.events.large.max)}, with a silly reason.`,
   },
 ];
 
@@ -61,7 +61,7 @@ const guardrails = [
   `Gossip can move a stock at most ${up(rules.newsDayUp)} or ${down(rules.newsDayDown)} in a day.`,
   `A stock that swings more than ${pct(rules.haltSwing)} in a day halts trading for ${rules.haltHours === 1 ? "an hour" : `${rules.haltHours} hours`}.`,
   `Post gossip your friends dispute and you get an SEC investigation: ${down(rules.secFine)} on your own stock.`,
-  `There are ${rules.sharesPerStock} shares of each person, and nobody can have more than ${rules.maxOwned} of them.`,
+  `Every trade pays a ${pct(rules.tradeFee)} fee, and big orders cost more per share, so cornering someone gets expensive fast.`,
   `Trading runs from ${hourText(rules.tradeFromHour)} to ${hourText(rules.tradeToHour)}, so nobody can crash you at 3am.`,
 ];
 

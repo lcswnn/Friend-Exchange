@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { signed } from "@/lib/market";
 import { Sketch } from "@/components/sketch/Sketch";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
@@ -49,9 +50,10 @@ export function Profile() {
   );
 }
 
+/** Your own trades, with how each one filled. */
 function RecentTrades() {
-  const { exchange, me } = useMarket();
-  const trades = exchange.feed.flatMap((item) => (item.kind === "trade" && item.who === me ? [item] : []));
+  const { exchange } = useMarket();
+  const trades = exchange.myTrades;
   return (
     <section>
       <h2 className="text-3xl">Recent trades</h2>
@@ -66,11 +68,22 @@ function RecentTrades() {
                 <p className="text-xl leading-snug">
                   {t.side === "back" ? "Backed" : "Backed out of"} {about ? <WithTickers text={`$${about.ticker}`} /> : "someone who left"}{" "}
                   {t.side === "back" ? "with" : "by"} <span className="font-mono text-lg">{t.shares}</span> {t.shares === 1 ? "share" : "shares"} at{" "}
-                  <span className="font-mono text-lg">${t.price.toFixed(2)}</span>
+                  <span className="font-mono text-lg">${t.avgPrice.toFixed(2)}</span>
                 </p>
-                <p className="text-lg leading-snug wrap-break-word">
-                  {t.caption && `“${t.caption}”, `}
-                  <Time minutes={t.minutesAgo} />
+                <p className="text-lg leading-snug">
+                  {t.side === "back" ? "Paid" : "Got"} <span className="font-mono text-base">{t.chips.toFixed(2)}</span>, fee{" "}
+                  <span className="font-mono text-base">{t.fee.toFixed(2)}</span>
+                  {t.impact !== null && (
+                    <>
+                      , moved it <span className="font-mono text-base">{t.impact >= 0 ? "+" : "−"}{Math.abs(t.impact * 100).toFixed(1)}%</span>
+                    </>
+                  )}
+                  {t.realized !== null && (
+                    <>
+                      , <span className={`font-mono text-base font-bold ${t.realized >= 0 ? "text-green" : "text-red-ink"}`}>{signed(t.realized)}</span> on the shares
+                    </>
+                  )}
+                  , <Time minutes={t.minutesAgo} />
                 </p>
               </li>
             );

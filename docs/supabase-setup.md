@@ -43,12 +43,13 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 18. `supabase/migrations/20261217000002_shares_and_gossip.sql` (trading hours, 100 shares each, and gossip)
 19. `supabase/migrations/20261217000003_seasons.sql` (weekly seasons)
 20. `supabase/migrations/20261217000004_your_exchanges.sql` (renaming or deleting an exchange you made)
+21. `supabase/migrations/20261217000005_amm_market_engine.sql` (the market engine and pool pricing: prices move every 2 minutes, Street chatter events through the day, and trades priced by each stock's pool)
 
-Run 17 to 19 together, then deploy the app right after, because the old app and the new database don't match.
+Run 17 to 19 together, then deploy the app right after, because the old app and the new database don't match. The same goes for 21: run it, then deploy right away. Run the whole file at once from the repo, not a copy saved earlier: it either all applies or none of it does, and existing stocks keep their current prices.
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
-The sixth file turns on `pg_cron`, which moves prices. Since the eleventh file it runs every minute, and each exchange gets a turn every 15. To check it's working, wait a minute and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
+The sixth file turns on `pg_cron`, which moves prices. Since the eleventh file it runs every minute. Each exchange got a turn every 15 minutes until the twenty-first file, which gives each one a turn every 2. To check it's working, wait a minute and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
 
 The seventeenth file turns on the `http` extension, so the database can ask Kalshi for questions. It needs no key. To check it can reach Kalshi, run `select jsonb_array_length(private.kalshi('series_ticker=KXBTCD&status=open'));`. Any number means it works. An empty answer means it couldn't. Questions go up at 8am Eastern, so if you run these files after noon, the first ones come the next morning.
 

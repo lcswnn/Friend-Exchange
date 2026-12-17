@@ -140,7 +140,7 @@ function Item({ item }: { item: FeedItem }) {
           <WithTickers text={item.text} />
         </p>
         <p className="mt-1 text-lg">
-          <Change pct={item.changePct} className="text-base" /> Street chatter, <Time minutes={item.minutesAgo} />
+          <Change pct={item.changePct} className="text-base" /> {item.title}, Street chatter, <Time minutes={item.minutesAgo} />
           <Dot />
           <ShareChatter person={about} text={item.text} changePct={item.changePct} />
         </p>

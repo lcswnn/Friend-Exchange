@@ -1,20 +1,28 @@
 "use client";
-import { useMemo, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useState, type PointerEvent } from "react";
+import { getHistory } from "@/app/(market)/actions";
 import { Paths } from "@/components/sketch/Paths";
 import { roughPath } from "@/components/sketch/rough";
 import { Sketch } from "@/components/sketch/Sketch";
 import { useSize } from "@/components/sketch/useSize";
 import { buildTimeChart, nearest } from "@/lib/chart";
-import { DAY, RANGES, ago, changeIn, pointsIn, priceOf, type Range, type Stock } from "@/lib/market";
+import { DAY, LIVE_RANGES, RANGE_DAYS, RANGES, ago, pointsIn, priceOf, type PricePoint, type Range, type Stock } from "@/lib/market";
 import { theme } from "@/lib/theme";
+import { useMarket } from "./MarketProvider";
 
-/** A stock's chart with its time range buttons. */
+/** A stock's chart with its time range buttons. Every point is a real recorded price: the past day comes with the page,
+ * and longer ranges are read from the price history when picked, again whenever the price moves. */
 export function ChartWithRanges({ stock }: { stock: Stock }) {
-  const [range, setRange] = useState<Range>("1D");
+  const [range, setRange] = useState<Range>("24H");
+  const history = useHistory(stock, range);
   return (
     <div>
       <Sketch seed="chart-panel" fill="#FFFFFF" className="p-2 sm:p-3">
-        <StockChart key={`${stock.ticker}-${range}`} stock={stock} range={range} />
+        {history ? (
+          <StockChart key={`${stock.ticker}-${range}`} stock={stock} range={range} history={history} />
+        ) : (
+          <p className="flex h-62.5 items-center justify-center text-lg sm:h-85">Loading the {range === "All" ? "whole" : range} chart…</p>
+        )}
       </Sketch>
       <div role="group" aria-label="Time range" className="mt-2 flex gap-2">
         {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -36,19 +44,45 @@ export function ChartWithRanges({ stock }: { stock: Stock }) {
   );
 }
 
+/** The points to draw for a range, ending on the price now. Null while a longer range is still loading. */
+function useHistory(stock: Stock, range: Range): PricePoint[] | null {
+  const { exchange } = useMarket();
+  const live = LIVE_RANGES.includes(range);
+  const price = priceOf(stock);
+  const asked = `${exchange.id} ${stock.id} ${range} ${price}`;
+  const [loaded, setLoaded] = useState<{ asked: string; points: PricePoint[] } | null>(null);
+  useEffect(() => {
+    if (live) return;
+    let stale = false;
+    getHistory(exchange.id, stock.id, RANGE_DAYS[range])
+      .catch(() => null)
+      .then((rows) => {
+        if (stale || !rows) return;
+        setLoaded({ asked, points: [...rows.map(([minutesAgo, p]) => ({ minutesAgo, price: p })), { minutesAgo: 0, price }] });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [asked, live, exchange.id, stock.id, range, price]);
+  if (live) return pointsIn(stock.history, range);
+  // Keep showing the last answer for this range while a newer one loads, so the chart doesn't blink on every tick.
+  return loaded && loaded.asked.startsWith(`${exchange.id} ${stock.id} ${range} `) ? pointsIn(loaded.points, range) : null;
+}
+
 const marks: Record<Range, [minutesAgo: number, label: string][]> = {
-  "1D": [[DAY, "24h ago"], [12 * 60, "12h ago"], [0, "now"]],
-  "1W": [[7 * DAY, "7d ago"], [4 * DAY, "4d ago"], [0, "now"]],
+  "1H": [[60, "1h ago"], [30, "30m ago"], [0, "now"]],
+  "24H": [[DAY, "24h ago"], [12 * 60, "12h ago"], [0, "now"]],
+  "7D": [[7 * DAY, "7d ago"], [4 * DAY, "4d ago"], [0, "now"]],
+  "1M": [[30 * DAY, "30d ago"], [15 * DAY, "15d ago"], [0, "now"]],
   All: [],
 };
 
 const pad = { left: 10, right: 58, top: 26, bottom: 30 };
 
-function StockChart({ stock, range }: { stock: Stock; range: Range }) {
+function StockChart({ stock, range, history }: { stock: Stock; range: Range; history: PricePoint[] }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const history = useMemo(() => pointsIn(stock.history, range), [stock, range]);
-  const change = changeIn(stock.history, range);
+  const change = (history[history.length - 1].price / history[0].price - 1) * 100;
   const color = change >= 0 ? theme.green : theme.redInk;
   const height = size && size.w < 520 ? 250 : 340;
 

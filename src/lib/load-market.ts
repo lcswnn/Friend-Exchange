@@ -1,6 +1,6 @@
 import "server-only";
 import { avatarFromSeed, avatarSchema } from "./avatar";
-import { bigMoves, lastEvent, type Person, type Social, type Exchange, type FeedItem, type Stock } from "./market";
+import { bigMoves, lastEvent, type Person, type Social, type Exchange, type FeedItem, type MyTrade, type Stock } from "./market";
 import type { NewsState } from "./news-rules";
 import type { PropDay, PropQuestion } from "./props";
 import { createClient } from "./supabase/server";
@@ -8,13 +8,13 @@ import type { Teaser } from "./teaser";
 
 type MemberRow = {
   id: string; name: string; ticker: string; avatar: unknown; listed: boolean; price: number; net_worth: number;
-  halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; backers: number; shares_out: number; badge: "first" | "last" | null;
+  halted_minutes: number | null; pile_on: boolean; frozen: boolean; captions_hidden: boolean; blocks_me: boolean; cooling: boolean; premium: number; volatility: number; backers: number; shares_out: number; badge: "first" | "last" | null;
   record: { week_hits: number; week: number; hits: number; total: number; streak: number };
   history: [minutesAgo: number, price: number][];
 };
 type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; held: number | null; caption: string | null; /** Missing until 20261216000011_text_checks.sql has been run. */ caption_state?: "waiting" | "refused" | "unchecked" | null }
-  | { kind: "chatter"; text: string; move: number }
+  | { kind: "chatter"; text: string; move: number; title: string; event: string }
   | { kind: "props"; hits: number; legs: number; move: number }
   | { kind: "season"; number: number; net_worth: number; last: string[] | null }
   | {
@@ -25,10 +25,15 @@ type FeedRow = { key: string; minutes_ago: number; about: string } & (
   | { kind: "delisted" }
 );
 /** Chatter notices from before there were other kinds don't say what they are. */
-type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; text: string });
+type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number; title?: string } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; text: string });
 type ExchangeRow = {
   id: string; name: string; code: string; /** Missing until 20261217000004_your_exchanges.sql has been run. */ owned?: boolean; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
+  realized: number;
+  my_trades: {
+    key: string; about: string; side: "back" | "out"; shares: number; chips: number; fee: number; avg_price: number;
+    price_before: number | null; price_after: number | null; impact: number | null; realized: number | null; minutes_ago: number;
+  }[];
   notices: NoticeRow[];
   blocked: string[];
   riding: number; opens_in: number | null; open_hour: number; close_hour: number;
@@ -89,12 +94,14 @@ function readExchange(row: ExchangeRow): Exchange {
   const feed = [...moves, ...row.feed.map(readFeedItem)].sort((a, b) => a.minutesAgo - b.minutesAgo);
   return {
     id: row.id, name: row.name, code: row.code, owned: row.owned ?? false, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
+    realized: row.realized,
+    myTrades: row.my_trades.map(({ avg_price, price_before, price_after, minutes_ago, ...t }): MyTrade => ({ ...t, avgPrice: avg_price, priceBefore: price_before, priceAfter: price_after, minutesAgo: minutes_ago })),
     members: members.map((s) => ({ ...s, note: lastEvent(s.id, feed) })),
     notices: row.notices.map((n) => {
       const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
       if (n.kind === "pile_on") return { ...notice, kind: n.kind };
       if (n.kind === "left") return { ...notice, kind: n.kind, chips: n.chips };
-      return n.kind ? { ...notice, kind: n.kind, text: n.text } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100 };
+      return n.kind ? { ...notice, kind: n.kind, text: n.text } : { ...notice, kind: "chatter", text: n.text, changePct: n.move * 100, title: n.title };
     }),
     blocked: row.blocked,
     riding: row.riding, opensIn: row.opens_in, openHour: row.open_hour, closeHour: row.close_hour,
@@ -125,6 +132,8 @@ function readMember({ net_worth, halted_minutes, history, avatar: saved, ...row 
     captionsHidden: row.captions_hidden,
     blocksMe: row.blocks_me,
     cooling: row.cooling,
+    premium: row.premium,
+    volatility: row.volatility,
     history: history.map(([minutesAgo, price]) => ({ minutesAgo, price })),
   };
 }

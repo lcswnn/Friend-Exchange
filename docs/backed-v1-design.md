@@ -48,6 +48,8 @@ The recommendation was B. The owner chose real accounts instead. Why the options
 
 ### 2. Hype is a stored number with lazy decay (Q3)
 
+**Replaced Dec 17, 2026** by the pool (see "Added Dec 17, 2026" at the end). Kept for the reasoning.
+
 **Decision:** hype is a stored number on each stock. Each share bought raises it by a fixed step, integrated across the order so big buys cost more per share. Each share sold lowers it by the same step, with a floor of 1.0. With no trading, the extra hype (hype − 1.0) halves every 3 days (starting value). Decay is computed lazily from `hype` and `hype_updated_at` inside the trade function and in a read view, so no cron job is needed for pricing.
 
 | Option | UX | Correctness | Risk | Cost |
@@ -195,4 +197,17 @@ From the owner: stock prices should move mostly on how someone does each day, no
 - **Gossip moves fundamentals by at most 3% a post,** so the most a made-up post can do is well under a good day of props. Showing whether the poster has shares does the rest.
 - **33 shares at most** means no one friend can crash a stock by leaving. Two people each backing with 33 in a day can still set off the 40% pause.
 - **Chips on Sunday's props come out of the new season.** Rejected: settling them in the old one, which would hold up the result until Monday.
+
+## Added Dec 17, 2026: the market engine and the pool
+
+The owner asked for prices that move on their own all day like a real market, trades priced by an automated market maker, and, for groups of 2–3, more frequent movement and more random events. These replace decision 2 (stored hype with lazy decay), the "Daily ticks" and once-a-day "Street chatter" above, and the 100-share / 33-per-friend limits. The math is in `docs/market-engine.md`.
+
+- **Two prices.** The reference price (fundamentals × market) is what props, gossip, and the engine say. The market price is the pool's, and is what people trade at. Rejected: having the engine move the traded price directly, which would mix trading and the market into one number nobody could explain.
+- **A constant-product pool per stock, with k = depth² × reference price.** When the reference price moves, k moves and the pool's share count stays, so the market price moves by exactly the same percentage and any trading premium carries over. This is the re-anchoring rule, and it can't double-apply a move or touch anyone's chips. Rejected: adding or removing pool chips on each reference move (the same result, but stored state that can drift), and resetting the pool to the reference price (it would wipe out what trading did).
+- **Cooling off is the pool drifting back toward rest,** with a 72-hour half-life on every engine step. It does the job hype decay did, without a second number.
+- **No share caps.** The pool can always sell, so nobody waits for someone else to back out, and the curve makes cornering a friend expensive instead: 50 shares moves a stock about 11%, and a whole balance buys about 90. A 0.5% fee, burned, makes flipping cost something. The pile-on rule and the 40% circuit breaker still apply.
+- **A step every 2 minutes, events about 6 times a day per stock.** The owner wanted small groups to see things happen. Events are capped at 40 an exchange day, so a group of 20 isn't flooded. Each event has a kind (momentum surge, correction, comeback, …) that shapes the next few hours, and keeps the approved Street chatter jokes as its reason. Only moves of 2% or more ring the owner's bell.
+- **The engine runs in Postgres from the existing one-minute pg_cron job.** It's safe to run twice or after an outage: stocks move only for whole steps since they last moved, with row locks that skip a stock another run holds. Rejected: a Vercel cron or a worker, for the same reasons props run in Postgres.
+- **Market bounds widened from ±10% to ×0.5–×2,** with a pull back toward 1. With events of up to 10%, ±10% bounds would have pinned stocks at the edge. Props and gossip still move fundamentals, which the market multiplies, so real friends still matter more over a week.
+- **Charts get 1H, 24H, 7D, 1M, and All.** The longer ranges reach across seasons, since a week-long season would otherwise make 1M and All the same as 7D.
 

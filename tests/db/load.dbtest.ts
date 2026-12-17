@@ -55,13 +55,15 @@ describe("knowing when an open page is out of date", () => {
 });
 
 describe("moving prices without locking everyone", () => {
-  it("gives each exchange exactly one turn every 15 minutes", async () => {
+  it("gives each exchange a turn every 2 minutes, and moves each stock once a turn", async () => {
     const g = await group(2);
-    const turns = Array.from({ length: 15 }, (_, i) => `select private.run_due_markets(now() + interval '1 day ${i} minutes');`).join("");
-    const ticks = `select count(*) from public.price_points p join public.members m on m.id = p.stock_id where m.exchange_id = '${g.id}' and p.reason = 'tick';`;
+    execSql(`update public.members set market_step_at = now() + interval '1 day' where exchange_id = '${g.id}'`);
+    const turns = Array.from({ length: 10 }, (_, i) => `select private.run_due_markets(now() + interval '1 day ${i + 1} minutes');`).join("");
+    const steps = `select count(*) from public.price_points p join public.members m on m.id = p.stock_id where m.exchange_id = '${g.id}' and p.reason in ('tick', 'event');`;
     // Undone at the end, so other tests' prices stay put.
-    const out = execSql(`begin; select private.run_market(now(), '${g.id}'); ${turns} ${ticks} rollback;`);
-    expect(out.split("\n").filter((l) => /^\d+$/.test(l))).toEqual(["2"]);
+    const out = execSql(`begin; ${turns} ${steps} rollback;`);
+    // 10 minutes is 5 steps for each of 2 stocks.
+    expect(out.split("\n").filter((l) => /^\d+$/.test(l))).toEqual(["10"]);
   });
 
   it("is what the scheduler runs, every minute", () => {
