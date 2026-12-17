@@ -7,6 +7,7 @@ import { Time, WithTickers } from "./FeedPanel";
 import { FriendsList } from "./Friends";
 import { useMarket } from "./MarketProvider";
 import { MoneyStats } from "./MoneyPanel";
+import { Record, SeasonBadge } from "./Badges";
 import { ChartWithRanges } from "./StockChart";
 import { Price } from "./StockPanel";
 
@@ -20,7 +21,11 @@ export function Profile() {
           <Face person={mine} size={112} />
           <div className="min-w-0">
             <h1 className="text-4xl leading-tight wrap-break-word">{mine.name}</h1>
-            <p className="font-mono text-2xl font-bold">${mine.ticker}</p>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="font-mono text-2xl font-bold">${mine.ticker}</span>
+              <SeasonBadge badge={mine.badge} />
+            </p>
+            <Record stock={mine} className="block text-lg" />
             <Link href="/settings" className="text-lg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">
               Edit avatar or ticker
             </Link>

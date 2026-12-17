@@ -8,10 +8,10 @@ import { NEWS_MAX } from "@/lib/news-rules";
 import { theme } from "@/lib/theme";
 import { useMarket } from "./MarketProvider";
 
-/** Pick someone, say what happened, and the news desk turns it into a headline. Starts on whoever you were just looking at. */
+/** Pick a friend, say what happened, and the news desk turns it into a headline. Starts on whoever you were just looking at. */
 export function PostNews() {
   const { exchange, me, viewing } = useMarket();
-  const people = exchange.members.filter((s) => s.listed && !s.blocksMe && !s.frozen);
+  const people = exchange.members.filter((s) => s.id !== me && s.listed && !s.blocksMe && !s.frozen);
   const [person, setPerson] = useState(viewing.id);
   const [body, setBody] = useState("");
   const [result, setResult] = useState<{ error?: string; notice?: string }>({});
@@ -30,10 +30,10 @@ export function PostNews() {
   }
 
   return (
-    <Sketch as="section" seed="post-news" fill={theme.paper} aria-label="Post news" className="mb-6 p-4 sm:p-5">
+    <Sketch as="section" seed="post-news" fill={theme.paper} aria-label="Post gossip" className="mb-6 p-4 sm:p-5">
       <form onSubmit={submit} noValidate>
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-2xl">
-          <label htmlFor={id}>Got news about</label>
+          <label htmlFor={id}>Got gossip about</label>
           <Sketch as="span" seed="news-about" fill="#FFFFFF" className="inline-flex max-w-full items-center rounded-md outline-offset-2 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-ink">
             <select
               id={id}
@@ -46,7 +46,7 @@ export function PostNews() {
             >
               {people.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.id === me ? "yourself" : s.name}
+                  {s.name}
                 </option>
               ))}
             </select>
@@ -61,17 +61,17 @@ export function PostNews() {
           name="news"
           autoComplete="off"
           maxLength={NEWS_MAX}
-          placeholder={about.id === me ? "I finally ran that half marathon" : "Finally ran that half marathon"}
+          placeholder="Finally ran that half marathon"
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
             setResult({});
           }}
           error={result.error}
-          hint={result.notice ?? "Good news only counts in full once friends confirm it. Make something up and your own price drops."}
+          hint={result.notice ?? "You get one a day, and everyone sees whether you have shares in them. Make something up and your own price drops."}
         />
         <ActionButton type="submit" seed="news-go" disabled={pending || !body.trim()} className="mt-2">
-          {pending ? "Writing the headline…" : "Post news"}
+          {pending ? "Writing the headline…" : "Post gossip"}
         </ActionButton>
       </form>
     </Sketch>

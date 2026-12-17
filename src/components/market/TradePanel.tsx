@@ -7,6 +7,7 @@ import { SketchField } from "@/components/sketch/SketchField";
 import { CAPTION_MAX, type Order } from "@/lib/exchange-rules";
 import { chips, priceOf, type Stock } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
+import { hourText, timeLeft } from "@/lib/props";
 import { theme } from "@/lib/theme";
 import { useMarket } from "./MarketProvider";
 
@@ -54,6 +55,17 @@ export function TradePanel({ stock }: { stock: Stock }) {
         <h2 className="text-2xl">Trading on {ticker} is paused</h2>
         <p className="mt-1 text-lg leading-snug">
           {stock.pileOn ? "Several people backed out at once" : `The price moved more than ${priceRules.haltSwing * 100}% in a day`}, so everyone gets a breather. It opens again in {minutes === 1 ? "a minute" : `${minutes} minutes`}.
+        </p>
+      </Sketch>
+    );
+  }
+
+  if (exchange.opensIn !== null && !(own && !held)) {
+    return (
+      <Sketch key="after-hours" seed="trade-hours" fill={theme.paper} className="mt-6 p-5">
+        <h2 className="text-2xl">Trading&apos;s closed for the night</h2>
+        <p className="mt-1 text-lg leading-snug">
+          It opens in {timeLeft(exchange.opensIn)}, and runs from {hourText(exchange.openHour)} to {hourText(exchange.closeHour)} every day.{held > 0 && !own && ` You have ${sharesText(held)} of $${stock.ticker}.`}
         </p>
       </Sketch>
     );
@@ -161,6 +173,12 @@ function Summary({ order: { side, shares }, quote, stock }: { order: Order; quot
   if (!quote) return "Checking the price…";
   if (shares > quote.max) {
     if (side === "out") return `You have ${sharesText(quote.max)}.`;
+    if (quote.full)
+      return quote.max
+        ? `You can back $${stock.ticker} with ${sharesText(quote.max)} more. Nobody can have over ${priceRules.maxOwned} of the ${priceRules.sharesPerStock}.`
+        : stock.sharesOut >= priceRules.sharesPerStock
+          ? `All ${priceRules.sharesPerStock} shares of $${stock.ticker} are taken. Someone has to back out first.`
+          : `You have as much of $${stock.ticker} as anyone can, which is ${priceRules.maxOwned} shares.`;
     return quote.max ? `You can afford ${sharesText(quote.max)}.` : "You're out of chips. Back out of someone to get some back.";
   }
   const amount = <span className="font-mono font-bold">{chips(quote.chips)}</span>;

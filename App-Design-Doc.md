@@ -4,7 +4,7 @@ Dec 14, 2026 · @Lucas
 
 ## Overview
 
-Mutuals is a play-money stock market where each person in a friend group is a stock. Prices move with what friends think (trading) and with what the person actually does (news).
+Mutuals is a play-money stock market where each person in a friend group is a stock. Prices move with how the person does on the day's props, with what friends think (trading), and with what friends say about them (gossip). In the database and code, gossip is called `news`.
 
 - **Audience:** friend groups in their early to mid 20s, played inside an existing group chat.
 - **Unit:** one exchange per group chat, shared as one link. No app install for v1. Users create an account (email + password, verified by email) and can join several exchanges.
@@ -20,26 +20,29 @@ Mutuals is a play-money stock market where each person in a friend group is a st
 | Format                | Mobile-first web app, one link per group chat                    |
 | Who can list a stock  | Only yourself. Anyone can delist themselves at any time          |
 | Buying your own stock | Not allowed for now, so nobody can pump their own price. Anyone who already holds their own shares can still back out |
-| Trading hours         | 24/7                                                             |
+| Trading hours         | 8am to 8pm in the exchange's time zone, every day (starting values) |
+| Shares                | 100 of each person, and one friend can have at most 33 (starting values) |
+| Props                 | Three yes/no questions a day from real Kalshi markets, the same for everyone. Bets pay chips at the question's odds, and how you do moves your own stock |
+| Seasons               | Weekly. Each ends Sunday at 8pm exchange time, crowns the richest, badges last place, and resets chips, holdings, and prices |
 | Trade captions        | Optional one-line reason on any trade                            |
 | Currency              | Play chips only. Never bought, sold, or cashed out               |
-| What moves price      | Fundamentals (news) × Hype (trading) × Market (built-in daily ticks and Street chatter) |
+| What moves price      | Fundamentals (props and gossip) × Hype (trading) × Market (built-in daily ticks and Street chatter) |
 | Direction of moves    | Up-moves larger than down-moves                                  |
-| News input            | Free text, classified by a cheap AI model                        |
+| Gossip input          | Free text about a friend, never about yourself, one post a day. Classified by a cheap AI model |
 | Who sets the numbers  | The AI only picks a category and tier. Game rules set the % move |
-| Verification          | Friends confirm or dispute. Verified news moves price more       |
+| Verification          | Friends confirm or dispute. Verified gossip moves price more       |
 | Accounts              | Required in v1. Sign in with email + password (Supabase Auth). New accounts must verify their email before they can play. Emails go through custom SMTP. "Continue with Google" shown only outside in-app browsers |
 | Identity              | One account = one globally unique ticker + one avatar, reused in every exchange it joins |
 | Stock                 | Separate per exchange: each exchange has its own fundamentals, hype, price history, and holders for a ticker, and its own chips and holdings for each member |
 | Ticker rules          | 2–5 letters A–Z, shown as $JAKE, unique regardless of case, moderated. Changeable once every 30 days; the owner can change one by hand |
 | Avatars               | DiceBear Open Peeps, seeded by the ticker, generated in the browser. Reroll + pickers for hair, face, facial hair, accessories, skin, clothing color. Options saved as JSON on the account |
-| Dashboard             | The first page after signing in (`/home`): search on top, trending people on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
+| Dashboard             | The first page after signing in (`/home`): search on top, trending people on the left, one stock's chart and the panel to back it or back out in the middle, who you're backing on the right. Under the price, a plain sentence says why it moved; fundamentals and hype are never shown here. Tabs beside the logo open Props (`/props`), the feed (`/feed`), with a count of what's new, and Exchanges (`/exchange`): invite link, leaderboard, and the controls for your own stock (freeze, hide reasons, block, delist). Your money is a chip in the top bar. One exchange at a time, with a switcher |
 | Search and friends    | People ask to be friends, and the other person accepts. "Add friend" is on everyone in your exchanges, and on anyone you find in search. Search finds everyone on Mutuals by ticker, and people in your exchanges, friends, and your exchanges by name. Your friends list is on `/profile`, which only you can see. Friends can be invited to an exchange in one tap |
 | Settings              | `/settings`: edit your avatar any time, change your ticker once every 30 days. The old ticker is held for 30 days, then anyone can claim it. Delete your account (see Safety and tone) |
 | What "a day" means    | Each exchange has a time zone (creator's, editable). "Today" is midnight to midnight there. All per-day rules use this |
 | AI model              | Claude Haiku 5.5 from a Next.js server action; output shape enforced by structured outputs and re-checked with Zod |
 | Daily ticks           | Every listed stock ticks randomly up and down all day, even with nobody trading. It ends each day within ±1% of where it started, with no reason shown |
-| Street chatter        | Occasional bigger random moves (up to ±5%) from made-up market traders. Each has a funny template reason, notifies the ticker owner, shows in the feed, and can be shared as a card |
+| Street chatter        | One bigger random move a day (1–2% either way) from made-up market traders. Each has a funny template reason, notifies the ticker owner, shows in the feed, and can be shared as a card |
 
 ## Core loop (v1)
 
@@ -47,11 +50,12 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 1. **Create.** Someone creates an exchange and copies its link into the group chat.
 2. **IPO.** Each person opens the link and sees a teaser: the exchange name, a ticker tape of members' avatars, tickers, and prices, and a big "Claim your ticker" button. They sign up with an email and password and verify the email, or log in. On their first sign-in they type a name, claim a ticker such as $JAKE, and tweak their avatar. Joining lists their stock in this exchange at $10. The feed, captions, news, and trading are visible only to members.
-3. **Chips.** Every member starts with 1,000 play chips in each exchange they join.
-4. **Trade.** Members buy and sell shares in anyone listed except themselves. Each trade can carry an optional one-line reason.
-5. **News.** Members post plain-text news about themselves or a friend. Friends confirm or dispute it, and confirmed news moves the stock (see the news and verification sections).
-6. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason), news headlines, Street chatter, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.
-7. **Score.** Net worth = chips + what your shares would sell for right now. The leaderboard ranks members by net worth. Shares aren't counted at the current price, because your own buying raises it, so putting everything on one friend would win instantly.
+3. **Chips.** Every member starts each season with 1,000 play chips in each exchange they're in.
+4. **Props.** Bet on up to three questions a day. Right picks win chips, and the result moves your own stock (see Props).
+5. **Trade.** Members buy and sell shares in anyone listed except themselves, from 8am to 8pm. Each trade can carry an optional one-line reason.
+6. **Gossip.** Members post plain-text news about a friend. Friends confirm or dispute it, and confirmed gossip moves the stock (see the gossip and verification sections).
+7. **Feed.** Everything members do shows in one feed: every trade (backing and backing out, with or without a reason, dumping every share, and reaching a tenth, a quarter, or a third of someone), prop results, gossip headlines, Street chatter, season results, big price moves (a stock passing ±5%, 10%, 20%, or 30% in a day, starting values), and new listings. This feed is where most of the comedy lives.
+8. **Score.** Net worth = chips + chips riding on props + what your shares would sell for right now. The leaderboard ranks members by net worth. Shares aren't counted at the current price, because your own buying raises it, so putting everything on one friend would win instantly. Every Sunday the season ends and everyone starts over (see Seasons).
 
 ### Share moments
 
@@ -72,16 +76,17 @@ A group creates one exchange, shares its link in the group chat, and every membe
 
 ## Price model
 
-A stock's price is its fundamentals times its hype times its market factor. Fundamentals change only with verified news, hype changes only with trading, and the market factor changes only through the built-in daily ticks and Street chatter, so charts keep moving even when nobody is playing.
+A stock's price is its fundamentals times its hype times its market factor. Fundamentals change only with props and gossip, hype changes only with trading, and the market factor changes only through the built-in daily ticks and Street chatter, so charts keep moving even when nobody is playing.
 
 ```latex
 Price = Fundamentals \times Hype \times Market
 ```
 
-### Fundamentals (news)
+### Fundamentals (props and gossip)
 
-- Starts at $10 at IPO.
-- Each news item multiplies fundamentals by (1 + its move). The move comes from the tier table in the news section, scaled by the verification multiplier.
+- Starts at $10 at IPO, and again at the start of each season.
+- A day of props multiplies fundamentals by (1 + its move). See Props.
+- Each piece of gossip multiplies fundamentals by (1 + its move). The move comes from the tier table in the gossip section, scaled by the verification multiplier.
 - Fundamentals persist. They do not decay.
 - **Floor: $1** (10% of IPO). Below $5 the stock shows a "penny stock" badge, meant as a joke, not a shame.
 
@@ -89,6 +94,8 @@ Price = Fundamentals \times Hype \times Market
 
 - Starts at 1.0 at IPO.
 - Hype is a **stored number** on each stock, not a function of shares outstanding.
+- There are 100 shares of each stock, and one member can have at most 33 (starting values). Anyone who had more before this rule keeps them but can't add to them.
+- Trading is open 8am to 8pm in the exchange's time zone. Outside that, nobody can back or back out. Delisting, blocking, and deleting an account still cash people out at any hour.
 - Each share bought raises hype by a fixed step, and each share sold lowers it by the same step. The cost of an order is integrated across its shares, so each share costs a little more than the last and big orders cost more per share. Starting value: a step of 1/100 per share, so 5 shares moves a $10 stock to $10.50. (The prototype's 1/20 paused trading after only 9 shares.)
 - Hype never drops below 1.0, so trading alone can't push a stock under fundamentals × market. Once hype is at 1.0, further sells execute at fundamentals × market.
 - When nobody trades a stock, its hype drifts back toward 1.0. Starting value: the extra hype (hype − 1.0) halves every 3 days.
@@ -97,7 +104,7 @@ Price = Fundamentals \times Hype \times Market
 
 ### Market factor (built in, no players needed)
 
-The market factor makes every chart move all day, even in an exchange nobody has opened in a week. It is driven by two separate things: small daily ticks with no reason, and occasional bigger Street chatter moves with a funny reason. All numbers below are starting values for the config file.
+The market factor makes every chart move all day, even in an exchange nobody has opened in a week. It is driven by two separate things: small daily ticks with no reason, and one bigger Street chatter move a day with a funny reason. All numbers below are starting values for the config file.
 
 - Starts at 1.0 at IPO. It is a stored number on each stock (`market`).
 - **Hard bounds: 0.90 to 1.10.** Ticks and Street chatter together can never move a stock more than 10% away from what news and trading made it, so the built-in market can't outweigh real friends.
@@ -113,36 +120,76 @@ The market factor makes every chart move all day, even in an exchange nobody has
 
 #### Street chatter (random big moves with a funny reason)
 
-- Once per exchange day, every eligible stock rolls for a Street chatter event: a 20% chance (about one or two a week per stock), at a random time between 9am and 10pm exchange time.
-- **Size:** a random 2% to 5% move, up or down 50/50, applied instantly to `market`. If the move would cross the hard bounds, it flips direction (or shrinks). The rest of the day's tick path continues from the new level. The pull toward 1.0 fades the move over the following days.
+- Once per exchange day, every eligible stock gets a Street chatter event, at a random time between 8am and 8pm exchange time.
+- **Size:** a random 1% to 2% move, up or down 50/50, applied instantly to `market`. If the move would cross the hard bounds, it flips direction (or shrinks). The rest of the day's tick path continues from the new level. The pull toward 1.0 fades the move over the following days.
 - **Reason:** a line picked from a **template library** of fill-in-the-blank lines (drafted with AI once, approved by the owner, shipped as a file in the repo: `supabase/migrations/20261216000004_chatter_lines.sql`). It starts with about 40 lines and 30 each of traders and cities, and can grow to a few hundred. An exchange doesn't see a line again until it has had all the others for that direction. Blanks are things like a made-up trader, a city, a share count, the ticker, and the % move. Example: "A retired dentist in Tampa dumped 40 shares of $JAKE after mistaking it for a crypto coin." There is no AI call at runtime.
 - **Template rules:** the joke is always about the made-up trader's silly reason, never about the real person. No templates touch the blocked topics, or the person's looks, life, or traits. The share counts are fiction and never change anyone's holdings.
 - **Who sees it:** the ticker owner gets an in-app notification (a bell with unread count; push notifications stay cut from v1). The event also appears in the exchange feed with a "Street chatter" tag, styled clearly differently from friends' trades and never attributed to a member.
 - **Sharing:** every event can be shared as a Street chatter card (see Share moments), and the closing-bell card includes the day's best one.
-- Street chatter does not count toward the daily news cap. Its price move counts toward the 40% circuit-breaker swing like any other move.
+- Street chatter does not count toward the daily gossip cap. Its price move counts toward the 40% circuit-breaker swing like any other move.
 
 ### Price history
 
-- A `price_points` row is written on every trade, every news move (including reversals and fines), every Street chatter event, and every 15-minute tick.
+- A `price_points` row is written on every trade, every day of props that moves someone, the start of every season, every gossip move (including reversals and fines), every Street chatter event, and every 15-minute tick.
 - Rows older than 7 days are thinned to one per hour (keeping trade, news, and Street chatter rows), so the table stays small.
+- Charts start over with each season.
 - Charts read only from `price_points`. The browser never re-implements the price formula.
 
 ### Guardrails
 
-- **Asymmetric moves:** a **daily cap on news moves** per stock. Within one exchange day, news can move fundamentals at most +20% up and −10% down in total, so the game rewards cheering friends on more than tearing them down. The SEC fine counts toward the −10%. Trading is not under this cap. It is limited by the circuit breaker and pile-on detection instead.
+- **Asymmetric moves:** a **daily cap on gossip moves** per stock. One post can move fundamentals at most 3%. Within one exchange day, gossip can move them at most +6% up and −4% down in total (starting values), so the game rewards cheering friends on more than tearing them down. The SEC fine counts toward the −4%. Props have their own limits (+15% / −8% a day) and don't use this one up. Trading is not under this cap. It is limited by the circuit breaker and pile-on detection instead.
 - **Circuit breaker:** if a stock's price moves more than 40% within the exchange's day, trading on it halts for 1 hour (starting value), with a visible countdown.
 - **Buying yourself:** not allowed for now. The trade function refuses it.
 
-## News input and AI classifier
+## Props
 
-Members post news in plain text. A small, cheap AI model turns it into structured data, and game rules turn that data into a price move.
+Three yes/no questions a day, the same for everyone on Mutuals. Props are the main thing that moves your own stock, and you're the only one who can move it this way.
 
-- **Press release:** a post about yourself. Limit about 2 per day per person.
-- **Tip:** a post about a friend. Limit 5 per day per person (starting value).
+- **Questions come from real Kalshi markets,** read from Kalshi's public list. No account, no key, and nothing is ever traded there. A question copies the market's facts in plain words: "Will it reach 41° in New York today?"
+- **The day's three:** one about weather, one about music or TV, and one wildcard (a game, gas prices, or Bitcoin). Kalshi has no music or TV market that settles daily, only weekly ones (album sales and Netflix's Top 10). Those are asked the day before they settle, about twice a week. On other days a second wildcard of a different kind takes the slot.
+- **Only markets that settle by about the next day** are used. Where questions come from is a table, `private.prop_sources`. Check that a market really settles daily before adding it.
+- The question nearest 50/50 is picked, and only if its chance is between 20% and 80%.
+- **Times (starting values):** questions go up at 8am Eastern and lock at noon Eastern, for everyone. Days run on Eastern time because Kalshi's markets do.
+- **Betting:** pick yes or no on any of them, with 10, 25, 50, or 100 chips on each (the same on every pick). Bets can be changed or taken back until picks lock. Friends' picks stay hidden until then.
+- **Payout:** a right pick pays the bet ÷ the chance of that side when the question went up. 100 chips at 40% pays 250. The odds are the same for everyone and don't change during the day.
+- **Your stock:** moves once, when every question that day has a result.
+
+```latex
+Move = \frac{bet}{100} \times \left( 2\% \times \sum pick \pm 2\% \; sweep \right)
+```
+
+Each pick that hits adds (1 ÷ chance − 1), so long shots add more. Each miss subtracts 1. Getting all three right adds the sweep, and getting all three wrong subtracts it. A day can move a stock at most +15% or −8%. Three coin flips at the top bet give +8%, +2%, −2%, or −8%.
+- **If you don't bet, nothing happens to your stock.**
+- A question that's called off, or has no result 36 hours after picks lock, gives its bet back and doesn't count.
+- If Kalshi is down, it's asked again every 5 minutes until half an hour before picks lock. That day has fewer props, or none.
+- Someone frozen or off the exchange still gets their chips, but their stock doesn't move.
+- Bets are separate in each exchange someone is in.
+- **Pick record:** "11 for 15 this week, 4 in a row" shows on someone's stock, on their profile, and on the Props page. It's kept across seasons. Weeks start on Monday.
+- Results post to the feed: "Lainey went 3 for 3 on props, $LAIN +8%". There are no notifications about props.
+
+A pg_cron job runs every minute inside Postgres. It asks Kalshi (with the `http` extension), locks, reads results, and pays, so no other server is involved.
+
+## Seasons
+
+- A season ends every **Sunday at 8pm** in the exchange's time zone. One that started less than a day before that runs a week longer.
+- The richest member by net worth wins, and wears "Last week's champ" until the next season ends. Last place wears "Official bag holder". There are no badges if everyone's tied, and no last place in a group of two.
+- Then everyone goes back to 1,000 chips, nobody holds any shares, and every stock starts over at $10. Charts and the 40% pause start over too.
+- **Kept:** pick records, past seasons and who won them, the feed, friends, and blocks.
+- Sunday's props settle on Monday, in the new season. Chips bet on them come out of the new season's 1,000.
+- Gossip from last season can't be voted on any more, and can't touch the new season's prices.
+- The result posts to the feed. Past seasons are listed on the Exchanges page.
+
+## Gossip and AI classifier
+
+Members post gossip about a friend in plain text. A small, cheap AI model turns it into structured data, and game rules turn that data into a price move.
+
+- **Friends only.** Nobody can post about themselves. Props are how you move your own stock.
+- **One post per person per exchange day** (starting value), whoever it's about.
+- Every post shows whether the poster had shares in that person when they posted it.
 - The poster picks who it's about, so the AI never has to guess.
-- Refused posts don't use up those limits, but nobody can send the AI more than 20 posts a day in one exchange (starting value).
+- Refused posts don't use up the day's post, but nobody can send the AI more than 20 posts a day in one exchange (starting value).
 - The AI also has daily limits of its own, counting posts and replies (starting values): 40 for one person across all their exchanges, and 5,000 for the whole site. Past the second, "The news desk is closed for today." These days are UTC.
-- No news about someone who's frozen or delisted, or who has blocked the poster.
+- No gossip about someone who's frozen or delisted, or who has blocked the poster.
 - The subject gets a notification, so they can reply.
 
 ### What the AI returns
@@ -166,10 +213,12 @@ The AI never outputs a percentage. Code maps its tier and direction to a fixed m
 
 | Tier      | Up move | Down move |
 | --------- | ------- | --------- |
-| Minor     | +2%     | −1%       |
-| Solid     | +5%     | −3%       |
-| Major     | +10%    | −6%       |
-| Legendary | +20%    | −10%      |
+| Minor     | +1%     | −0.5%     |
+| Solid     | +2%     | −1%       |
+| Major     | +2.5%   | −1.5%     |
+| Legendary | +3%     | −2%       |
+
+Whatever the table says, one post can never move a price more than 3%.
 
 ### Headlines
 
@@ -183,7 +232,7 @@ The AI flags posts about health, breakups, bodies, money, or job losses, and any
 
 - Validate the AI's JSON against a fixed schema. Anything off-schema is rejected.
 - The ticker must belong to the exchange.
-- Cap how much news can move one stock per day: +20% / −10% of fundamentals per exchange day (see Guardrails).
+- Cap how much gossip can move one stock: 3% a post, and +6% / −4% of fundamentals per exchange day (see Guardrails).
 - A Postgres function applies the move from the tier table. The model never outputs or touches a number.
 
 ## Verification
@@ -209,13 +258,13 @@ Good news moves a little as a rumor right away. Bad news moves nothing until 2 f
 
 - Any member can tap cap on a news item.
 - News is reversed right away, and its effect on price undone, once at least 2 members cap it and more cap than confirm. In tiny groups (1–2 eligible voters), 1 cap is enough. One person can't undo news alone in a bigger group.
-- The poster gets an "SEC investigation": a fine of −3% on their own fundamentals (the Solid-tier down move, counted toward their −10% daily news cap) and a badge in the feed.
+- The poster gets an "SEC investigation": a fine of −3% on their own fundamentals (counted toward their −4% daily gossip cap) and a badge in the feed.
 - The subject of the news can post a short statement under it.
 
 ### Limits
 
-- About 2 press releases per person per exchange day.
-- A daily cap on how far news can move one stock: +20% / −10% of fundamentals per exchange day.
+- One post per person per exchange day.
+- A daily cap on how far gossip can move one stock: +6% / −4% of fundamentals per exchange day.
 
 ## Safety and tone
 
@@ -236,7 +285,7 @@ A stock moves only on what someone did, never on who they are. Abuse here doesn'
 
 ### Language
 
-- Copy says "back" or "hype", never "own" or "buy" a person: "You're backing $JAKE with 5 shares."
+- Copy says "back" or "hype", never "own" or "buy" a person: "You're backing $JAKE with 5 shares." The one exception is the feed's joke about a big holding, "Lainey now owns a third of you" (the owner's choice, Dec 2026).
 - A ticker stands for a person's hype, not the person, in copy, onboarding, and marketing.
 
 ### Text moderation
@@ -288,7 +337,7 @@ v1 ships in about 2 weeks of evenings: trading in week 1, news and verification 
 
 See CLAUDE.md for the full stack and visual tooling.
 
-- **Database, auth, and realtime:** Supabase. Open pages ask whether anything changed every 15 seconds, slowing to once a minute while it's quiet, and reload only if it did. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter rolls, and thinning old price points.
+- **Database, auth, and realtime:** Supabase. Open pages ask whether anything changed every 15 seconds, slowing to once a minute while it's quiet, and reload only if it did. Auth is email + password with a verification email, sent through a custom SMTP provider such as Resend, plus Google sign-in outside in-app browsers. pg_cron handles the 15-minute market ticks, the daily Street chatter, props, the end of each season, and thinning old price points.
 - **Frontend:** Next.js (React + TypeScript) on Vercel, mobile-first.
 - **Link preview images:** generated on the server so the preview always shows the current top mover.
 - **AI:** Claude Haiku 5.5 (`claude-haiku-5-5`) called from a Next.js server action, never from the browser.
@@ -304,14 +353,20 @@ See CLAUDE.md for the full stack and visual tooling.
 | --------- | ---------------------------------------------------------------------------------- |
 | accounts  | One per signed-in person (id = auth user id): display name, ticker (unique, case-insensitive), ticker_changed_at, avatar options JSON, banned |
 | ticker_reservations | Tickers given up in a ticker change, held for 30 days before anyone else can claim them |
-| exchanges | One per group chat: id, name, time zone, closing-bell time, created_at |
+| exchanges | One per group chat: id, name, time zone, trading hours, season number and when it started, created_at |
 | members   | Account × exchange, holding both the trader and the stock: chips, listed or delisted, frozen, captions hidden, fundamentals, hype, hype_updated_at, market, halted_until, and where today's tick path is (day, open, part) |
 | holdings  | Member × stock (another member in the same exchange): shares owned |
-| trades    | Member, stock, side, shares, price, optional caption and whether it passed its check, time |
-| price_points | Stock, time, price, fundamentals, hype, market, reason (trade, news, reversal, fine, tick, street chatter) |
+| trades    | Member, stock, side, shares, price, shares left afterwards, optional caption and whether it passed its check, time |
+| price_points | Stock, time, price, fundamentals, hype, market, reason (trade, props, news, reversal, fine, tick, street chatter, season) |
+| prop_days | One per Eastern day: when it opens, locks, and gives up on a result |
+| props     | A day's questions: kind, wording, who decides it, chance of yes, Kalshi's markets, result |
+| slips     | Member × day: chips on each pick, and once settled, hits, chips paid, and how far it moved their stock |
+| picks     | Member × prop: yes or no, and the chance of that side |
+| seasons   | Exchange, number, started, ended |
+| season_results | Season × member: place, net worth, closing price, badge |
 | market_events | Street chatter: stock, time, % move (negative is down), template line, rendered text |
 | notifications | Account × exchange: kind (street chatter, pile-on notice, ...), payload, read_at, time |
-| news      | Poster, stock, raw text, AI output, tier, direction, status, expires_at, time |
+| news      | Gossip: poster, stock, raw text, AI output, tier, direction, status, shares the poster had, expires_at, time |
 | votes     | Member × news item: confirm or cap |
 | friendships | Two accounts, who asked, and waiting, friends, or declined |
 | exchange_invites | A friend invited to an exchange: who, by whom, and whether they declined |
@@ -323,7 +378,7 @@ Everything references account and member ids, never the ticker text, so a ticker
 
 ### Cut from v1
 
-Short selling, push notifications, photo receipts, data integrations, seasons, a native app, and any real money.
+Short selling, push notifications, photo receipts, data integrations, a native app, and any real money. No options and no extra trade types.
 
 ### Launch and success metric
 
@@ -338,7 +393,6 @@ Build these only if the v1 link spreads on its own.
 - **Photo receipts:** a photo attached to news raises it to the receipts tier.
 - **Audited news:** Strava or Apple Health data verifies fitness news automatically.
 - **Short selling,** for the friend who is clearly about to fumble.
-- **Seasons:** a monthly reset with an IPO day.
 - **Lore archive:** every past headline and big move, as the group's shared history.
 - **Native app and iMessage extension,** with push alerts on big swings and resolved news.
 
@@ -375,5 +429,8 @@ Decisions and their reasoning are recorded in `docs/backed-v1-design.md`.
 - [x] SEC fine: −3% of the poster's fundamentals, counted toward their daily cap
 - [x] Maximum members per exchange: 20 (starting value)
 - [ ] Where line boil goes, if anywhere (none in v1 for now; revisit once the static drawn UI exists)
-- [ ] Street chatter tuning: 20% daily chance, 2–5% size, and a 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
-- [ ] Approve the Street chatter template library. A first 40 lines are drafted; add more once groups start seeing repeats
+- [ ] Props tuning: bet sizes, the 2% a pick, the sweep, and the +15% / −8% limits are starting values.
+- [ ] Kalshi's terms for using its public data: read them before a public launch.
+- [ ] A daily music question. Kalshi has none, so it would need another source and our own odds.
+- [ ] Street chatter tuning: once a day, 1–2% size, and a 50/50 up/down split are starting values. Consider tilting toward ups if downs feel mean in practice
+- [ ] Approve the Street chatter template library. A first 40 lines are drafted. At one a day per person, a group sees repeats within days, so add more soon

@@ -10,14 +10,14 @@ Restart `pnpm dev` after changing it.
 
 ### Keys for the AI
 
-News and the reasons on trades stay hidden until both of these are set, and names only get the blocked-words check. Both are secrets: never give them a name starting with `NEXT_PUBLIC_`, and never paste them in a chat or commit them.
+Gossip and the reasons on trades stay hidden until both of these are set, and names only get the blocked-words check. Both are secrets: never give them a name starting with `NEXT_PUBLIC_`, and never paste them in a chat or commit them.
 
 - `ANTHROPIC_API_KEY`: lets the AI sort posts, write headlines, and check names and trade reasons. Make one at [platform.claude.com](https://platform.claude.com) under **API Keys**. The account needs credit. Set a monthly spend limit while you're there.
 - `SUPABASE_SECRET_KEY`: lets our server save what the AI decided, so nobody can make up their own headline or price move. It's the **secret** key on Supabase's **API Keys** page. If you connected Supabase to Vercel, Vercel already has it (`SUPABASE_SERVICE_ROLE_KEY` works too).
 
 On Vercel, add them under **Settings → Environment Variables**, then redeploy. Changes don't reach a site that's already deployed.
 
-When someone posts news, the post and the name and ticker of the person it's about go to Anthropic. So does a reply, with the headline it answers. Names, tickers, exchange names, and trade reasons go too, each on its own: a reason is sent without who wrote it or who it's about.
+When someone posts gossip, the post and the name and ticker of the person it's about go to Anthropic. So does a reply, with the headline it answers. Names, tickers, exchange names, and trade reasons go too, each on its own: a reason is sent without who wrote it or who it's about.
 
 ## 2. Database
 
@@ -39,10 +39,19 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 14. `supabase/migrations/20261216000011_text_checks.sql` (the AI check on names, tickers, exchange names, and trade reasons)
 15. `supabase/migrations/20261216000012_delete_account.sql` (people can delete their own account)
 16. `supabase/migrations/20261216000013_friends.sql` (friends, finding anyone by ticker, and inviting a friend to an exchange)
+17. `supabase/migrations/20261217000001_props.sql` (the day's props, from Kalshi)
+18. `supabase/migrations/20261217000002_shares_and_gossip.sql` (trading hours, 100 shares each, and gossip)
+19. `supabase/migrations/20261217000003_seasons.sql` (weekly seasons)
+
+Run the last three together, then deploy the app right after, because the old app and the new database don't match.
 
 The second file lists slurs. It's the blocklist for names and tickers.
 
 The sixth file turns on `pg_cron`, which moves prices. Since the eleventh file it runs every minute, and each exchange gets a turn every 15. To check it's working, wait a minute and run `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;`. New stocks start moving on their second run.
+
+The seventeenth file turns on the `http` extension, so the database can ask Kalshi for questions. It needs no key. To check it can reach Kalshi, run `select jsonb_array_length(private.kalshi('series_ticker=KXBTCD&status=open'));`. Any number means it works. An empty answer means it couldn't. Questions go up at 8am Eastern, so if you run these files after noon, the first ones come the next morning.
+
+The nineteenth file starts everyone's first season. **The first Sunday at 8pm after that clears everyone's chips, shares, and prices,** in every exchange. If that's less than a day away, it waits another week.
 
 To change the jokes later, edit the seventh file and run all of it again. It replaces the old list.
 

@@ -8,6 +8,8 @@ import { invitePath } from "@/lib/exchange-rules";
 import { chips, friendState, leaderboard, signed } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
+import { timeLeft } from "@/lib/props";
+import { SeasonBadge } from "./Badges";
 import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { AddFriend, InviteFriend } from "./Friends";
@@ -25,6 +27,7 @@ export function ExchangePage() {
       </div>
       <Invite key={exchange.id} />
       <Leaderboard />
+      <PastSeasons />
       <YourStock key={`stock-${exchange.id}`} />
       <p className="mt-12 text-lg">
         Got another group chat?{" "}
@@ -89,7 +92,9 @@ function Leaderboard() {
   return (
     <section className="mt-12">
       <h2 className="text-3xl">Leaderboard</h2>
-      <p className="text-lg">Chips, plus what your shares would sell for. Everyone started with {chips(priceRules.startChips)}.</p>
+      <p className="text-lg leading-snug">
+        Season {exchange.season.number} ends in {timeLeft(exchange.season.endsIn)}. Then the richest wins, and everyone goes back to {chips(priceRules.startChips)} chips.
+      </p>
       <ol className="mt-3 divide-y divide-ink/15">
         {leaderboard(exchange).map((s, i) => {
           const gain = s.netWorth - priceRules.startChips;
@@ -104,7 +109,7 @@ function Leaderboard() {
                     {s.id === me && " (you)"}
                   </span>
                   <span className="font-mono text-sm font-bold">${s.ticker}</span>
-                  {!s.listed && <span className="text-base"> not listed</span>}
+                  {!s.listed && <span className="text-base"> not listed</span>} <SeasonBadge badge={s.badge} className="ml-1" />
                 </span>
                 <span className="shrink-0 text-right font-mono">
                   <span className="block text-lg font-bold">{chips(s.netWorth)}</span>
@@ -119,6 +124,38 @@ function Leaderboard() {
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+/** Who won each past season, and who came last. */
+function PastSeasons() {
+  const { exchange, me } = useMarket();
+  if (exchange.seasons.length === 0) return null;
+  const names = (results: (typeof exchange.seasons)[number]["results"], badge: "first" | "last") =>
+    results.filter((r) => r.badge === badge).map((r) => (r.id === me ? "You" : (exchange.members.find((s) => s.id === r.id)?.name ?? "Someone who left"))).join(" and ");
+  return (
+    <section className="mt-12">
+      <h2 className="text-3xl">Past seasons</h2>
+      <ul className="mt-2 divide-y divide-ink/15">
+        {exchange.seasons.map((season) => {
+          const [first, last] = [names(season.results, "first"), names(season.results, "last")];
+          const best = season.results.find((r) => r.badge === "first");
+          return (
+            <li key={season.number} className="py-3 text-xl leading-snug wrap-break-word">
+              Season {season.number}:{" "}
+              {best ? (
+                <>
+                  {first} won with <span className="font-mono text-lg">{chips(best.netWorth)}</span>
+                  {last && `, and ${last} came last`}
+                </>
+              ) : (
+                "nobody pulled ahead"
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

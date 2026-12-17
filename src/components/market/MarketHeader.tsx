@@ -34,8 +34,9 @@ export function MarketHeader() {
             <Logo />
           </Link>
           <div className="order-last -mt-2 -mb-2 -ml-3 flex w-full items-baseline gap-3 sm:order-none sm:m-0 sm:w-auto">
-            <Tab href="/feed" label="Feed" unread={unread} className="-translate-x-[calc(max(0px,100vw-88rem)/4)]" />
-            <Tab href="/exchange" label="Exchanges" className="-translate-x-[calc(max(0px,100vw-88rem)/8)]" />
+            <Tab href="/props" label="Props" className="-translate-x-[calc(max(0px,100vw-88rem)*9/32)]" />
+            <Tab href="/feed" label="Feed" unread={unread} className="-translate-x-[calc(max(0px,100vw-88rem)*3/16)]" />
+            <Tab href="/exchange" label="Exchanges" className="-translate-x-[calc(max(0px,100vw-88rem)*3/32)]" />
           </div>
         </nav>
         <div className="relative order-last flex w-full min-w-0 items-center gap-3 lg:order-none lg:flex-1">
@@ -168,7 +169,7 @@ function Notices() {
                     </>
                   ) : n.kind === "news" || n.kind === "sec" ? (
                     <>
-                      {n.kind === "news" ? "Someone posted news about you: " : "Friends called cap on your news, so your own price took a hit: "}
+                      {n.kind === "news" ? "Someone posted gossip about you: " : "Friends called cap on your gossip, so your own price took a hit: "}
                       <span className="font-mono text-base font-bold">{n.text}</span>
                       <span className="block">
                         <Link href="/feed" onClick={close} className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink">

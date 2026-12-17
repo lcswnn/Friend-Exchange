@@ -1,6 +1,7 @@
 import type { AvatarOptions } from "./avatar";
 import type { NewsState } from "./news-rules";
 import { priceRules } from "./price-rules";
+import type { PickRecord, PropDay } from "./props";
 
 /** One row of price history. Age instead of a date, so the server and browser always draw the same thing. */
 export type PricePoint = { minutesAgo: number; price: number };
@@ -18,6 +19,12 @@ export type Stock = {
   note?: { minutesAgo: number; text: string };
   /** How many members hold shares. */
   backers: number;
+  /** How many of their shares people hold, out of `priceRules.sharesPerStock`. */
+  sharesOut: number;
+  /** How their props have gone. */
+  record: PickRecord;
+  /** How they finished last season. They wear it until this one ends. */
+  badge: "first" | "last" | null;
   /** False once they take themselves off the exchange. They can still trade everyone else. */
   listed: boolean;
   /** Minutes until trading starts again after a big swing. Null when it's open. */
@@ -48,9 +55,15 @@ export type FeedItem = { key: string; minutesAgo: number; about: string } & (
       confirms: number; caps: number; needed: number; myVote: "confirm" | "cap" | null; canVote: boolean;
       /** The subject's reply. */
       statement?: string;
+      /** Whether whoever posted it had shares in them at the time. Unknown for old posts. */
+      invested?: boolean;
     }
-  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; caption?: string; /** Only on your own trades: your reason isn't showing to anyone else. */ captionState?: "waiting" | "refused" | "unchecked" }
+  | { kind: "trade"; who: string; side: "back" | "out"; shares: number; price: number; /** Shares they were left with. Unknown for old trades. */ held?: number; caption?: string; /** Only on your own trades: your reason isn't showing to anyone else. */ captionState?: "waiting" | "refused" | "unchecked" }
   | { kind: "chatter"; text: string; changePct: number }
+  /** How someone's props went. */
+  | { kind: "props"; hits: number; legs: number; changePct: number }
+  /** A season ended. about is the winner. */
+  | { kind: "season"; number: number; netWorth: number; last: string[] }
   /** A price that has moved a lot in a day. */
   | { kind: "move"; changePct: number; price: number }
   /** back: they had been listed before. */
@@ -70,6 +83,17 @@ export type Exchange = {
   members: Stock[];
   chips: number;
   holdings: Holding[];
+  /** Chips on props that aren't settled yet. */
+  riding: number;
+  /** Minutes until trading opens. Null while it's open. */
+  opensIn: number | null;
+  openHour: number;
+  closeHour: number;
+  season: { number: number; /** Minutes until it ends. */ endsIn: number };
+  /** Past seasons, newest first, with who won and who came last. */
+  seasons: { number: number; minutesAgo: number; results: { id: string; netWorth: number; badge: "first" | "last" }[] }[];
+  /** Newest first. */
+  props: PropDay[];
   /** Newest first. */
   feed: FeedItem[];
   /** Minutes since you last read the feed. */
@@ -130,10 +154,10 @@ export function unreadIn(feed: FeedItem[], seen: number, me: string): number {
   return feed.filter((item) => item.minutesAgo < seen && !mine(item)).length;
 }
 
-/** The newest thing worth pointing to on someone's chart from the past day: news that moved the price, or Street chatter. */
+/** The newest thing worth pointing to on someone's chart from the past day: props or gossip that moved the price, or Street chatter. */
 export function lastEvent(id: string, feed: FeedItem[]): Stock["note"] {
-  const item = feed.find((i) => i.about === id && i.minutesAgo <= DAY && (i.kind === "chatter" || (i.kind === "news" && i.changePct !== 0)));
-  return item && { minutesAgo: item.minutesAgo, text: item.kind === "news" ? "News" : "Street chatter" };
+  const item = feed.find((i) => i.about === id && i.minutesAgo <= DAY && (i.kind === "chatter" || ((i.kind === "news" || i.kind === "props") && i.changePct !== 0)));
+  return item && { minutesAgo: item.minutesAgo, text: item.kind === "news" ? "Gossip" : item.kind === "props" ? "Props" : "Street chatter" };
 }
 
 /** The newest Street chatter about someone in the past day. */
@@ -148,10 +172,12 @@ export function whyMoved(stock: Stock, feed: FeedItem[]): string {
   const count = (n: number) => (n === 1 ? "1 person" : `${n} people`);
   const [back, out] = [people.back.size, people.out.size];
   const reasons: string[] = [];
+  const props = feed.find((item) => item.kind === "props" && item.about === stock.id && item.minutesAgo <= DAY);
+  if (props?.kind === "props") reasons.push(`${stock.name} went ${props.hits} for ${props.legs} on props${Math.abs(props.changePct) >= 0.05 ? `, ${props.changePct > 0 ? "up" : "down"} ${Math.abs(props.changePct).toFixed(1)}%` : ""}.`);
   let news = 1;
   for (const item of feed) if (item.kind === "news" && item.about === stock.id && item.minutesAgo <= DAY) news *= 1 + item.changePct / 100;
   const newsPct = (news - 1) * 100;
-  if (Math.abs(newsPct) >= 0.05) reasons.push(`News moved ${stock.name} ${newsPct > 0 ? "up" : "down"} ${Math.abs(newsPct).toFixed(1)}%.`);
+  if (Math.abs(newsPct) >= 0.05) reasons.push(`Gossip moved ${stock.name} ${newsPct > 0 ? "up" : "down"} ${Math.abs(newsPct).toFixed(1)}%.`);
   if (back && out) reasons.push(`${count(back)} backed ${stock.name} and ${count(out)} backed out in the past day.`);
   else if (back) reasons.push(`${count(back)} backed ${stock.name} in the past day.`);
   else if (out) reasons.push(`${count(out)} backed out of ${stock.name} in the past day.`);
@@ -170,17 +196,25 @@ export function trending(exchange: Exchange, me: string, count = 5): Stock[] {
     .slice(0, count);
 }
 
+/** A big holding someone just reached with a trade, like "a third". Null if this trade didn't get them there. */
+export function bigHolding(held: number, bought: number): string | null {
+  const part = (held / priceRules.sharesPerStock) * 100;
+  const before = ((held - bought) / priceRules.sharesPerStock) * 100;
+  for (const [mark, words] of [[33, "a third"], [25, "a quarter"], [10, "a tenth"]] as const) if (part >= mark && before < mark) return words;
+  return null;
+}
+
 /** Everyone in the exchange, richest first. */
 export const leaderboard = (exchange: Exchange): Stock[] => [...exchange.members].sort((a, b) => b.netWorth - a.netWorth);
 
-/** Net worth = chips + what your shares would sell for. */
+/** Net worth = chips, plus any riding on props, plus what your shares would sell for. */
 export function money(exchange: Exchange) {
   const backing = exchange.holdings.flatMap((h) => {
     const stock = exchange.members.find((s) => s.id === h.id);
     return stock ? [{ ...h, stock, gain: h.value - h.paid }] : [];
   });
   const invested = backing.reduce((total, b) => total + b.value, 0);
-  const netWorth = exchange.chips + invested;
+  const netWorth = exchange.chips + exchange.riding + invested;
   return { backing, invested, netWorth, allTime: netWorth - priceRules.startChips };
 }
 

@@ -2,7 +2,7 @@
 import { Fragment, useState } from "react";
 import { ActionButton } from "@/components/sketch/SketchButton";
 import { Sketch } from "@/components/sketch/Sketch";
-import { ago, type FeedItem, type Stock } from "@/lib/market";
+import { ago, bigHolding, chips, type FeedItem, type Stock } from "@/lib/market";
 import { priceRules } from "@/lib/price-rules";
 import { theme } from "@/lib/theme";
 import { Change } from "./Change";
@@ -16,7 +16,7 @@ import { ShareChatter } from "./ShareChatter";
 
 const PAGE = 10;
 
-/** Everything that happens in the exchange, newest first: trades, news, big price moves, Street chatter, and new listings. */
+/** Everything that happens in the exchange, newest first: trades, prop results, gossip, seasons, big price moves, Street chatter, and new listings. */
 export function FeedPanel() {
   const { exchange, aiOn } = useMarket();
   return (
@@ -57,7 +57,7 @@ function FeedList() {
 }
 
 function Item({ item }: { item: FeedItem }) {
-  const { exchange } = useMarket();
+  const { exchange, me } = useMarket();
   const person = (id: string) => exchange.members.find((s) => s.id === id);
   const about = person(item.about);
   if (!about) return null;
@@ -65,6 +65,35 @@ function Item({ item }: { item: FeedItem }) {
   if (item.kind === "trade") {
     const who = person(item.who);
     return who ? <TradeItem item={item} who={who} about={about} /> : null;
+  }
+  if (item.kind === "props" || item.kind === "season") {
+    return (
+      <>
+        <Face person={about} size={52} />
+        <div className="min-w-0 flex-1 self-center">
+          <p className="text-xl leading-snug">
+            {item.kind === "props" ? (
+              <>
+                {about.id === me ? "You" : about.name} went {item.hits} for {item.legs} on props
+                {Math.abs(item.changePct) >= 0.05 && (
+                  <>
+                    , <WithTickers text={`$${about.ticker}`} /> <Change pct={item.changePct} className="text-lg" />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {about.id === me ? "You" : about.name} won season {item.number} with <span className="font-mono text-lg">{chips(item.netWorth)}</span> chips. Everyone starts fresh.
+                {item.last.length > 0 && ` ${item.last.map((id) => (id === me ? "You" : person(id)?.name ?? "Someone")).join(" and ")} came in last.`}
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-lg">
+            <Time minutes={item.minutesAgo} />
+          </p>
+        </div>
+      </>
+    );
   }
   if (item.kind === "move" || item.kind === "listed" || item.kind === "delisted") {
     return (
@@ -129,19 +158,34 @@ const reasonNote = {
 
 function TradeItem({ item, who, about }: { item: Extract<FeedItem, { kind: "trade" }>; who: Stock; about: Stock }) {
   const { me } = useMarket();
+  const name = who.id === me ? "You" : who.name;
+  const them = about.id === me ? "you" : <WithTickers text={`$${about.ticker}`} />;
+  const big = item.side === "back" && item.held !== undefined ? bigHolding(item.held, item.shares) : null;
   return (
     <>
       <Face person={who} size={52} />
       <div className="min-w-0 flex-1">
         <p className="text-xl leading-snug">
-          {who.id === me ? "You" : who.name} {item.side === "back" ? "backed" : "backed out of"} <WithTickers text={`$${about.ticker}`} />{" "}
-          {item.side === "back" ? "with" : "by"} <span className="font-mono text-lg">{item.shares}</span> {item.shares === 1 ? "share" : "shares"}
+          {item.side === "out" && item.held === 0 ? (
+            <>
+              {name} dumped every share of {them}, all <span className="font-mono text-lg">{item.shares}</span>
+            </>
+          ) : (
+            <>
+              {name} {item.side === "back" ? "backed" : "backed out of"} {them} {item.side === "back" ? "with" : "by"} <span className="font-mono text-lg">{item.shares}</span> {item.shares === 1 ? "share" : "shares"}
+            </>
+          )}
           {who.id === about.id && (
             <Sketch as="span" seed="insider" fill={theme.green} strokeWidth={1.2} roughness={0.8} className="ml-2 inline-block px-2 text-base whitespace-nowrap">
               Insider trading
             </Sketch>
           )}
         </p>
+        {big && (
+          <p className="text-xl leading-snug">
+            {name} now {who.id === me ? "own" : "owns"} {big} of {them}.
+          </p>
+        )}
         {item.caption && <p className="text-xl leading-snug wrap-break-word">“{item.caption}”</p>}
         {item.captionState && <p className="text-lg leading-snug italic">{reasonNote[item.captionState]}</p>}
         <p className="mt-1 text-lg">

@@ -13,6 +13,7 @@ import type { Person } from "@/lib/market";
 import { allowsReply, sizeUp } from "@/lib/news-desk";
 import { STATEMENT_MAX, newsSchema } from "@/lib/news-rules";
 import { priceRules } from "@/lib/price-rules";
+import { picksSchema } from "@/lib/props";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { checkExchangeName, checkReason } from "@/lib/text-check";
@@ -70,7 +71,7 @@ async function finishJoining({ data, error }: { data: { status: string; id: stri
   return { error: OOPS };
 }
 
-export type Quote = { /** What the order costs or pays. */ chips: number; priceAfter: number; /** The biggest order you could make. */ max: number };
+export type Quote = { /** What the order costs or pays. */ chips: number; priceAfter: number; /** The biggest order you could make. */ max: number; /** It's the share limits that stop a bigger order, not chips. */ full: boolean };
 
 /** What an order would cost or pay right now. Null if there's no answer. */
 export async function getQuote(raw: Order): Promise<Quote | null> {
@@ -79,12 +80,14 @@ export async function getQuote(raw: Order): Promise<Quote | null> {
   const supabase = await createClient();
   const { exchange, person, side, shares } = order.data;
   const { data } = await supabase.rpc("trade_quote", { p_exchange: exchange, p_person: person, p_side: side, p_shares: shares });
-  return data?.status === "ok" ? { chips: data.chips, priceAfter: data.price_after, max: data.max } : null;
+  return data?.status === "ok" ? { chips: data.chips, priceAfter: data.price_after, max: data.max, full: data.full } : null;
 }
 
 const refusals: Record<string, string> = {
   own_stock: "You can't back yourself. Only your friends can.",
   no_chips: "You don't have enough chips for that.",
+  no_room: `There are ${priceRules.sharesPerStock} shares of everyone, and nobody can have more than ${priceRules.maxOwned}. There aren't that many left for you.`,
+  closed: "Trading just closed for the day.",
   no_shares: "You don't have that many shares.",
   price_moved: "The price just moved. Check the new one and try again.",
   blocked: "You can't trade them.",
@@ -120,6 +123,26 @@ async function settleReason(supabase: SupabaseClient, { trade, caption }: { trad
   const verdict = await checkReason(supabase, caption);
   const { data, error } = await createAdminClient().rpc("finish_caption", { p_trade: trade, p_verdict: verdict });
   if (data !== "ok") console.error(`[market] reason: ${error?.message ?? data}`);
+}
+
+const pickRefusals: Record<string, string> = {
+  locked: "Picks just locked for today.",
+  no_chips: "You don't have enough chips for that.",
+  invalid: "Today's questions just changed. Take another look.",
+};
+
+/** Sets your props for the day, replacing any you had. No picks takes your bets back. */
+export async function placePicks(raw: z.input<typeof picksSchema>): Promise<FormState> {
+  const bet = picksSchema.safeParse(raw);
+  if (!bet.success) return { error: OOPS };
+  const supabase = await createClient();
+  const { exchange, day, picks, stake } = bet.data;
+  const { data, error } = await supabase.rpc("place_picks", { p_exchange: exchange, p_day: day, p_picks: picks, p_stake: stake });
+  if (data === "ok" || pickRefusals[data]) refresh();
+  if (data === "ok") return {};
+  if (pickRefusals[data]) return { error: pickRefusals[data] };
+  console.error(`[props] place: ${error?.message ?? data}`);
+  return { error: OOPS };
 }
 
 /** Runs one of the functions that change something about your own stock. */
@@ -168,24 +191,24 @@ export async function report(raw: z.input<typeof reportSchema>): Promise<FormSta
 
 const newsRefusals: Record<string, string> = {
   not_listed: "They're not on the exchange right now.",
-  blocked: "You can't post news about them.",
-  frozen: "Their stock is frozen, so it can't have news right now.",
+  blocked: "You can't post gossip about them.",
+  frozen: "Their stock is frozen, so there's no gossip about them right now.",
   invalid_body: "That won't work. Try writing it another way.",
   blocked_body: "This one's off the exchange.",
-  press_limit: `That's your ${priceRules.pressADay} posts about yourself for today. A friend can still post about you.`,
-  tip_limit: `That's your ${priceRules.tipsADay} posts about friends for today.`,
-  too_many_tries: "That's enough news for one day. Try again tomorrow.",
+  own_news: "You can't post gossip about yourself. That's what friends are for.",
+  gossip_limit: "That's your gossip for today. Come back tomorrow.",
+  too_many_tries: "That's enough gossip for one day. Try again tomorrow.",
   closed: "The news desk is closed for today. Try again tomorrow.",
   sensitive: "This one's off the exchange.",
-  not_news: "That doesn't sound like news. Say something they did.",
+  not_news: "That doesn't sound like gossip. Say something they did.",
 };
 const NO_ANSWER = "The news desk didn't answer. Try again in a moment.";
 
-/** Posts news about someone. The AI sorts it and writes the headline, and the database moves the price. */
+/** Posts gossip about a friend. The AI sorts it and writes the headline, and the database moves the price. */
 export async function postNews(raw: z.input<typeof newsSchema>): Promise<FormState> {
   const post = newsSchema.safeParse(raw);
   if (!post.success) return { fields: { body: post.error.issues[0].message } };
-  if (!aiIsOn()) return { error: "News isn't switched on yet." };
+  if (!aiIsOn()) return { error: "Gossip isn't switched on yet." };
   const supabase = await createClient();
   const { exchange, person, body } = post.data;
   // Acts as the person, so the database decides whether they're allowed, and how many they have left, before the AI costs anything.
@@ -195,8 +218,7 @@ export async function postNews(raw: z.input<typeof newsSchema>): Promise<FormSta
     console.error(`[news] begin: ${error?.message ?? begun?.status}`);
     return { error: OOPS };
   }
-  const { data: auth } = await supabase.auth.getClaims();
-  const answer = await sizeUp({ name: begun.name, ticker: begun.ticker, bySelf: auth?.claims.sub === person, body: begun.body });
+  const answer = await sizeUp({ name: begun.name, ticker: begun.ticker, body: begun.body });
   const ok = answer.verdict === "ok" ? answer : null;
   const { data: done, error: failed } = await createAdminClient().rpc("finish_news", {
     p_news: begun.id, p_verdict: answer.verdict, p_category: ok?.category ?? null, p_tier: ok?.tier ?? null, p_direction: ok?.direction ?? null, p_headline: ok?.headline ?? null,
@@ -227,7 +249,7 @@ export async function voteOnNews(news: number, vote: "confirm" | "cap"): Promise
 export async function replyToNews(news: number, raw: string): Promise<FormState> {
   const text = z.string().trim().min(1).max(STATEMENT_MAX).safeParse(raw);
   if (!text.success) return { error: `Type a reply of up to ${STATEMENT_MAX} characters.` };
-  if (!aiIsOn()) return { error: "News isn't switched on yet." };
+  if (!aiIsOn()) return { error: "Gossip isn't switched on yet." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims.sub) return { error: OOPS };

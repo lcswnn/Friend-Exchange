@@ -2,7 +2,7 @@
 export type Viewer = "signed-out" | "needs-ticker" | "ready";
 
 /** Pages that need a finished account. */
-const marketPages = ["/home", "/feed", "/exchange", "/start", "/profile", "/settings"];
+const marketPages = ["/home", "/props", "/feed", "/exchange", "/start", "/profile", "/settings"];
 const signInPages = ["/login", "/signup", "/verify", "/reset"];
 
 /** Where to send this viewer instead, or null if they can stay on `path`. */

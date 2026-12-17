@@ -181,3 +181,18 @@ Two features the owner added afterwards. Their full rules are in `App-Design-Doc
 - **Market factor:** price is now Fundamentals × Hype × Market. Market starts at 1.0, stays between 0.90 and 1.10, and is gently pulled back toward 1.0. Chosen over a pure random walk, which would let an idle stock wander 15–20% over a few months and outweigh real news. It was also chosen over a daily reset, which makes the chart jump back at midnight.
 - **Daily ticks:** every listed stock ticks along a seeded random path every 15 minutes, ending each day within ±1% of its open. There's no reason or notification; it only exists so charts always move. This **replaces Q6's hourly snapshots**. Rows are now written every 15 minutes for every stock, and thinned to hourly after 7 days.
 - **Street chatter:** a separate mechanism from the ticks. Each stock has a 20% daily chance of a 2–5% move up or down, with a funny reason written as if from a made-up trader. Reasons come from a pre-approved template library rather than live AI, so they are free, instant, and can never touch blocked topics or say anything about the real person. The ticker owner gets an in-app notification, the feed shows the move with a "Street chatter" tag, and it can be shared as a card.
+
+## Added Dec 16, 2026: props, gossip, hours, and seasons
+
+From the owner: stock prices should move mostly on how someone does each day, not on news that can be made up. These replace "24/7 trading", the +20% / −10% news cap (decision 5), and "seasons are v2".
+
+- **Props pay chips and move the stock.** The owner chose both: a right pick pays the bet at the question's odds, and the stock moves with the bet, the odds, and how all three went. Not betting does nothing. Rejected: moving the stock for skipping a day.
+- **The move follows what the bet won or lost.** On a fair question the hits and misses balance out over time, so nobody's stock climbs just from playing a lot or by always picking favorites. The sweep bonus balances the same way on 50/50 questions.
+- **Odds are fixed when the question goes up,** halfway between Kalshi's buy and sell prices. Rejected: live odds, which would need constant requests to Kalshi and pay friends differently for the same pick.
+- **Postgres asks Kalshi itself,** with the `http` extension from a one-minute pg_cron job. Rejected: a Vercel cron, which would need a secret, a public route, and a plan that allows frequent runs.
+- **Music and TV only twice a week.** On Dec 16, 2026, none of Kalshi's open entertainment markets settled daily. The weekly ones that settle on time are Netflix's Top 10 (Tuesday) and album sales (Sunday).
+- **Left out because they settle late:** airport passenger counts (weekends come out on Monday), YouTube's daily chart (sometimes days late), and western cities' temperatures (an hour or two after the rest).
+- **Gossip moves fundamentals by at most 3% a post,** so the most a made-up post can do is well under a good day of props. Showing whether the poster has shares does the rest.
+- **33 shares at most** means no one friend can crash a stock by leaving. Two people each backing with 33 in a day can still set off the 40% pause.
+- **Chips on Sunday's props come out of the new season.** Rejected: settling them in the old one, which would hold up the result until Monday.
+

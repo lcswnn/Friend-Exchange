@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { avatarFromSeed } from "./avatar";
-import { DAY, ago, bigMoves, changeIn, chips, friendState, leaderboard, money, peopleIn, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
+import { DAY, ago, bigHolding, bigMoves, changeIn, chips, friendState, leaderboard, money, peopleIn, pointsIn, searchMarket, signed, trending, unreadIn, whyMoved, type Exchange, type FeedItem, type Stock } from "./market";
 
 const ME = "me";
 
@@ -12,6 +12,9 @@ const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
   avatar: avatarFromSeed(id),
   history: [{ minutesAgo: DAY, price: 10 }, { minutesAgo: 0, price }],
   backers: 0,
+  sharesOut: 0,
+  record: { weekHits: 0, week: 0, hits: 0, total: 0, streak: 0 },
+  badge: null,
   listed: true,
   haltedMinutes: null,
   pileOn: false,
@@ -22,7 +25,7 @@ const stock = (id: string, price = 10, more: Partial<Stock> = {}): Stock => ({
   netWorth: 1_000,
   ...more,
 });
-const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, members, chips: 1_000, holdings: [], feed: [], feedSeen: 0, notices: [], blocked: [] });
+const exchange = (id: string, name: string, members: Stock[]): Exchange => ({ id, name, code: id, members, chips: 1_000, holdings: [], riding: 0, opensIn: null, openHour: 8, closeHour: 20, season: { number: 1, endsIn: DAY }, seasons: [], props: [], feed: [], feedSeen: 0, notices: [], blocked: [] });
 
 const group = exchange("g1", "Group 1", [stock(ME, 12, { name: "Lucas", ticker: "GINJA" }), stock("jake", 14), stock("maya", 10.2), stock("theo", 8), stock("priya", 11)]);
 const league = exchange("g2", "Group 2", [stock(ME, 10, { name: "Lucas", ticker: "GINJA" }), stock("sam", 11), stock("jake", 10)]);
@@ -97,18 +100,31 @@ describe("why a price moved", () => {
     expect(whyMoved(jake, [trade("maya"), chatter(-4)])).toBe("1 person backed Jake in the past day. Street chatter moved Jake down 4.0%.");
     expect(whyMoved(stock("theo"), [chatter(3), chatter(3, { about: "theo", minutesAgo: 2 * DAY })])).toContain("Quiet.");
   });
-  it("puts news first", () => {
+  it("puts gossip first", () => {
     const news = (changePct: number, more: object = {}) =>
       ({ key: "n", kind: "news", id: 1, by: "maya", about: "jake", minutesAgo: 5, headline: "X", direction: "up", changePct, state: "confirmed", open: true, confirms: 2, caps: 0, needed: 2, myVote: null, canVote: false, ...more }) as FeedItem;
-    expect(whyMoved(jake, [trade("maya"), news(10)])).toBe("News moved Jake up 10.0%. 1 person backed Jake in the past day.");
-    expect(whyMoved(jake, [news(10), news(-10)])).toBe("News moved Jake down 1.0%.");
+    expect(whyMoved(jake, [trade("maya"), news(10)])).toBe("Gossip moved Jake up 10.0%. 1 person backed Jake in the past day.");
+    expect(whyMoved(jake, [news(10), news(-10)])).toBe("Gossip moved Jake down 1.0%.");
     expect(whyMoved(stock("theo", 9.95), [news(0, { about: "theo", state: "waiting" })])).toContain("Quiet.");
     expect(unreadIn([news(10)], 60, "maya")).toBe(0);
     expect(unreadIn([news(10)], 60, "jake")).toBe(1);
   });
 });
 
+describe("props", () => {
+  it("come first in why a price moved", () => {
+    const props: FeedItem = { kind: "props", key: "p", minutesAgo: 5, about: "jake", hits: 3, legs: 3, changePct: 8 };
+    expect(whyMoved(stock("jake"), [trade("maya"), props])).toBe("Jake went 3 for 3 on props, up 8.0%. 1 person backed Jake in the past day.");
+    expect(whyMoved(stock("jake"), [{ ...props, hits: 1, changePct: 0 }])).toContain("Jake went 1 for 3 on props.");
+  });
+});
+
+describe("a big holding", () => {
+  it.each([[33, 1, "a third"], [33, 33, "a third"], [26, 5, "a quarter"], [10, 10, "a tenth"], [9, 9, null], [30, 2, null]])("%i shares after buying %i is %s", (held, bought, words) => expect(bigHolding(held, bought)).toBe(words));
+});
+
 describe("money", () => {
+  it("counts chips riding on props", () => expect(money({ ...group, chips: 850, riding: 150 })).toMatchObject({ netWorth: 1_000, allTime: 0 }));
   it("adds chips and what your shares would sell for", () => {
     const m = money({ ...group, chips: 900, holdings: [{ id: "jake", shares: 10, paid: 120, value: 142 }] });
     expect(m).toMatchObject({ netWorth: 1_042, allTime: 42, invested: 142 });

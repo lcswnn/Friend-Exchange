@@ -13,12 +13,13 @@ export function MoneyStats() {
   const rows = [
     ["Chips to spend", chips(exchange.chips)],
     ["Your shares would sell for", chips(m.invested)],
+    ...(exchange.riding ? [["Riding on props", chips(exchange.riding)]] : []),
   ];
   return (
     <>
       <p className="mt-2 font-mono text-4xl leading-tight font-bold">{chips(m.netWorth)}</p>
       <p className="text-lg">
-        chips in total, <span className={`font-mono text-base font-bold ${tone(m.allTime)}`}>{signed(m.allTime)}</span> since you started
+        chips in total, <span className={`font-mono text-base font-bold ${tone(m.allTime)}`}>{signed(m.allTime)}</span> this season
       </p>
       <dl className="mt-3 divide-y divide-ink/15 border-y border-ink/15">
         {rows.map(([label, value]) => (
@@ -39,7 +40,7 @@ export function MoneyChip() {
   return (
     <Popover
       pill
-      label={`Your money: ${chips(netWorth)} chips, ${signed(allTime)} since you started`}
+      label={`Your money: ${chips(netWorth)} chips, ${signed(allTime)} this season`}
       seed="money"
       button={
         <>

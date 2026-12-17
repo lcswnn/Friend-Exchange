@@ -1,6 +1,7 @@
 import { Sketch } from "@/components/sketch/Sketch";
 import { priceExample as jake } from "@/lib/mock";
 import { priceRules as rules } from "@/lib/price-rules";
+import { hourText } from "@/lib/props";
 import { theme } from "@/lib/theme";
 import { SectionTitle } from "./SectionTitle";
 
@@ -13,9 +14,9 @@ const factors = [
   {
     name: "Fundamentals",
     tag: "what you actually do",
-    body: `Starts at $${rules.ipoPrice}. Moves only on news, and never fades. It can't drop below $${rules.fundamentalsFloor}.`,
+    body: `Starts at $${rules.ipoPrice}. Moves on how your props go and what friends post about you, and never fades by itself. It can't drop below $${rules.fundamentalsFloor}.`,
     value: `$${jake.fundamentals.toFixed(2)}`,
-    why: `$${rules.ipoPrice}, then ${up(rules.news[jake.news].up)} for ${jake.newsText}`,
+    why: `$${rules.ipoPrice}, then ${up(jake.propsPct / 100)} for going 3 for 3 and ${up(rules.news[jake.news].up)} for ${jake.newsText}`,
   },
   {
     name: "Hype",
@@ -27,9 +28,9 @@ const factors = [
   {
     name: "Market",
     tag: "the world keeps turning",
-    body: `Starts at 1 and drifts by itself. It can't go more than ${pct(rules.marketMax - 1)} from what friends and news made the price.`,
+    body: `Starts at 1 and drifts by itself. It can't go more than ${pct(rules.marketMax - 1)} from what you and your friends made the price.`,
     value: `× ${jake.market.toFixed(3)}`,
-    why: "a slightly slow day",
+    why: "a slightly slow week",
   },
 ];
 
@@ -44,7 +45,7 @@ const tugs = [
   },
   {
     name: "Street chatter",
-    body: `Each day, a stock has a ${pct(rules.chatterChance)} chance that made-up traders move it ${pct(rules.chatterMin)} to ${pct(rules.chatterMax)}, up or down. That fades over the following days.`,
+    body: `Once a day, made-up traders move every stock ${pct(rules.chatterMin)} to ${pct(rules.chatterMax)}, up or down. That fades over the following days.`,
   },
 ];
 
@@ -57,9 +58,11 @@ const tiers = [
 
 const guardrails = [
   `Bad news moves nothing until friends confirm it. Good news moves a little (×${rules.rumor}) as a rumor right away.`,
-  `News can move a stock at most ${up(rules.newsDayUp)} or ${down(rules.newsDayDown)} in a day.`,
+  `Gossip can move a stock at most ${up(rules.newsDayUp)} or ${down(rules.newsDayDown)} in a day.`,
   `A stock that swings more than ${pct(rules.haltSwing)} in a day halts trading for ${rules.haltHours === 1 ? "an hour" : `${rules.haltHours} hours`}.`,
-  `Post news your friends dispute and you get an SEC investigation: ${down(rules.news.solid.down)} on your own stock.`,
+  `Post gossip your friends dispute and you get an SEC investigation: ${down(rules.secFine)} on your own stock.`,
+  `There are ${rules.sharesPerStock} shares of each person, and nobody can have more than ${rules.maxOwned} of them.`,
+  `Trading runs from ${hourText(rules.tradeFromHour)} to ${hourText(rules.tradeToHour)}, so nobody can crash you at 3am.`,
 ];
 
 export function TheMath() {
@@ -98,7 +101,7 @@ export function TheMath() {
       <div className="mt-14">
         <h3 className="mb-2 text-center text-3xl">What tugs on it every day</h3>
         <p className="mx-auto mb-6 max-w-2xl text-center text-lg">
-          Prices keep moving even when nobody trades or posts news.
+          Prices keep moving even when nobody trades or posts.
         </p>
         <ul className="grid gap-6 md:grid-cols-3">
           {tugs.map((t, i) => (
@@ -121,10 +124,10 @@ export function TheMath() {
 
       <div className="mt-14 grid gap-10 md:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-3xl">How big is the news?</h3>
+          <h3 className="mb-2 text-3xl">How big is the gossip?</h3>
           <p className="mb-4 text-lg">
             AI sorts each post into a tier. It never picks the number; the game
-            does.
+            does. You can&apos;t post about yourself.
           </p>
           <Sketch seed="tier-table" fill="#FFFFFF" className="p-4">
             <table className="w-full text-left">
