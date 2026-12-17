@@ -21,7 +21,7 @@ export function MoneyStats() {
     <>
       <p className="mt-2 font-mono text-4xl leading-tight font-bold">{chips(m.netWorth)}</p>
       <p className="text-lg">
-        chips in total, <span className={`font-mono text-base font-bold ${tone(m.allTime)}`}>{signed(m.allTime)}</span> this season
+        chips of net worth, <span className={`font-mono text-base font-bold ${tone(m.allTime)}`}>{signed(m.allTime)}</span> this season
       </p>
       <dl className="mt-3 divide-y divide-ink/15 border-y border-ink/15">
         {rows.map(([label, value, gain]) => (
@@ -35,18 +35,18 @@ export function MoneyStats() {
   );
 }
 
-/** Net worth in the top bar. Opens the full breakdown. */
+/** Net worth in the top bar, labeled so it isn't mistaken for chips to spend. Opens the full breakdown. */
 export function MoneyChip() {
   const { exchange } = useMarket();
   const { netWorth, allTime } = money(exchange);
   return (
     <Popover
       pill
-      label={`Your money: ${chips(netWorth)} chips, ${signed(allTime)} this season`}
+      label={`Net worth: ${chips(netWorth)} chips, ${signed(allTime)} this season`}
       seed="money"
       button={
         <>
-          <span className="hidden lg:inline">Your money</span>
+          <span>Net worth</span>
           <span className="font-mono font-bold">{chips(netWorth)}</span>
           {Math.round(allTime) !== 0 && <span className={`hidden font-mono text-sm font-bold sm:inline ${tone(allTime)} group-hover:text-ink group-focus-visible:text-ink`}>{signed(allTime)}</span>}
         </>
