@@ -14,6 +14,7 @@ import { ExchangePicker } from "./ExchangePicker";
 import { Face } from "./Face";
 import { AddFriend, InviteFriend } from "./Friends";
 import { useMarket } from "./MarketProvider";
+import { YourExchanges } from "./YourExchanges";
 import { YourStock } from "./YourStock";
 
 /** One exchange: who's winning, the link that lets friends in, and the controls for your own stock. */
@@ -29,6 +30,7 @@ export function ExchangePage() {
       <Leaderboard />
       <PastSeasons />
       <YourStock key={`stock-${exchange.id}`} />
+      <YourExchanges />
       <p className="mt-12 text-lg">
         Got another group chat?{" "}
         <Link href="/start" className={textLink}>

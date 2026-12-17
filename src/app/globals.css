@@ -128,13 +128,12 @@ input:autofill {
   }
 }
 
-/* The site name, in ink on its green streak (src/components/sketch/Logo.tsx). Patrick Hand has no bold, so the browser fakes one, and a thin stroke thickens it a little more. */
+/* The site name, in ink on its green streak (src/components/sketch/Logo.tsx). Patrick Hand has no bold, so a thin stroke thickens it. */
 @utility logo {
   position: relative;
   isolation: isolate;
   display: inline-block;
   padding-inline: 0.2em;
   color: var(--color-ink);
-  font-weight: 700;
   -webkit-text-stroke: 0.018em currentColor;
 }

@@ -98,7 +98,7 @@ function paint(ctx: CanvasRenderingContext2D, paths: PathInfo[], x: number, y: n
 function drawLogo(ctx: CanvasRenderingContext2D, hand: string) {
   const size = 58;
   ctx.save();
-  ctx.font = `700 ${size}px ${hand}`;
+  ctx.font = `${size}px ${hand}`;
   const word = ctx.measureText("Mutuals").width;
   const width = word + size * 0.4;
   ctx.translate(SIZE - EDGE - width, 78);

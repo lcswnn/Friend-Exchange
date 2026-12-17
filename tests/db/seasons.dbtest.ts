@@ -38,6 +38,8 @@ describe("ending a season", () => {
     const [a, b, c] = g.people;
     await g.trade(b, c, "back", 10);
     await g.trade(a, c, "back", 10);
+    // Long enough for a's hype to cool by a cent. Any sooner, a and c are tied.
+    await new Promise((done) => setTimeout(done, 100));
     const before = { a: await worth(g, a), b: await worth(g, b), c: await worth(g, c) };
     expect(before.b).toBeGreaterThan(before.c);
     expect(before.c).toBeGreaterThan(before.a);

@@ -80,6 +80,8 @@ export type Exchange = {
   name: string;
   /** The secret part of the invite link. */
   code: string;
+  /** You made it, so you can rename or delete it. */
+  owned: boolean;
   members: Stock[];
   chips: number;
   holdings: Holding[];

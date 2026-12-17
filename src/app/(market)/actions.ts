@@ -47,6 +47,41 @@ export async function createExchange(_: FormState, form: FormData): Promise<Form
   return { error: OOPS };
 }
 
+/** For whoever made the exchange. Runs the same checks on the name as when they made it. */
+export async function renameExchange(exchange: string, raw: string): Promise<FormState> {
+  const name = exchangeNameSchema.safeParse(raw);
+  if (!name.success) return { error: name.error.issues[0].message };
+  const supabase = await createClient();
+  const allowed = await checkExchangeName(supabase, name.data);
+  if (allowed === "too_many_tries") return { error: "That's enough tries for one day. Try again tomorrow." };
+  if (!allowed) return { error: "That name's off the exchange. Try another." };
+  const { data, error } = await supabase.rpc("rename_exchange", { p_exchange: exchange, p_name: name.data });
+  if (data === "ok") {
+    refresh();
+    return {};
+  }
+  if (data === "blocked_name") return { error: "That name's off the exchange. Try another." };
+  if (data === "invalid_name") return { error: "That name won't work. Try another." };
+  if (data === "not_owner") return { error: "Only the person who made it can do that." };
+  console.error(`[market] rename: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
+/** For whoever made the exchange. Deletes it for everyone in it, for good. */
+export async function deleteExchange(exchange: string, ticker: string): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_exchange", { p_exchange: exchange, p_ticker: ticker });
+  if (data === "ok") {
+    // The browser may still have pages that show it.
+    revalidatePath("/", "layout");
+    return {};
+  }
+  if (data === "wrong_ticker") return { error: "That's not your ticker." };
+  if (data === "not_owner") return { error: "Only the person who made it can do that." };
+  console.error(`[market] delete: ${error?.message ?? data}`);
+  return { error: OOPS };
+}
+
 /** Keeps an invite while someone signs up or logs in, then sends them back to it. */
 export async function keepInvite(code: string, goTo: "/signup" | "/login" | "/welcome") {
   const parsed = inviteCodeSchema.safeParse(code);

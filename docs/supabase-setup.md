@@ -42,8 +42,9 @@ Open the **SQL Editor** in the Supabase dashboard and run these files, in order.
 17. `supabase/migrations/20261217000001_props.sql` (the day's props, from Kalshi)
 18. `supabase/migrations/20261217000002_shares_and_gossip.sql` (trading hours, 100 shares each, and gossip)
 19. `supabase/migrations/20261217000003_seasons.sql` (weekly seasons)
+20. `supabase/migrations/20261217000004_your_exchanges.sql` (renaming or deleting an exchange you made)
 
-Run the last three together, then deploy the app right after, because the old app and the new database don't match.
+Run 17 to 19 together, then deploy the app right after, because the old app and the new database don't match.
 
 The second file lists slurs. It's the blocklist for names and tickers.
 

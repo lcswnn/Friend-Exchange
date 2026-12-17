@@ -73,7 +73,7 @@ function Logo() {
   const [left, top, width, height] = [-LOGO.width * 0.1, LOGO.top - LOGO.height * 0.25, LOGO.width * 1.2, LOGO.height * 1.5];
   const streak = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * 2}" height="${height * 2}" viewBox="${left} ${top} ${width} ${height}" preserveAspectRatio="none">${draw(logoStreak)}</svg>`;
   return (
-    <div style={{ display: "flex", position: "relative", padding: "5px 13px 0", fontSize: 64, lineHeight: 1, WebkitTextStroke: `2.5px ${theme.ink}` }}>
+    <div style={{ display: "flex", position: "relative", padding: "5px 13px 0", fontSize: 64, lineHeight: 1, WebkitTextStroke: `1.2px ${theme.ink}` }}>
       <Drawing
         svg={streak}
         style={{ position: "absolute", left: "-10%", top: "-25%", width: "120%", height: "150%" }}

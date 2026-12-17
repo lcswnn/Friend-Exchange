@@ -27,7 +27,7 @@ type FeedRow = { key: string; minutes_ago: number; about: string } & (
 /** Chatter notices from before there were other kinds don't say what they are. */
 type NoticeRow = { key: string; minutes_ago: number; read: boolean } & ({ kind?: undefined; text: string; move: number } | { kind: "pile_on" } | { kind: "left"; chips: number } | { kind: "news" | "sec"; text: string });
 type ExchangeRow = {
-  id: string; name: string; code: string; chips: number; feed_seen: number;
+  id: string; name: string; code: string; /** Missing until 20261217000004_your_exchanges.sql has been run. */ owned?: boolean; chips: number; feed_seen: number;
   members: MemberRow[]; holdings: Exchange["holdings"]; feed: FeedRow[];
   notices: NoticeRow[];
   blocked: string[];
@@ -88,7 +88,7 @@ function readExchange(row: ExchangeRow): Exchange {
   // On a tie, the move goes above the trade that caused it.
   const feed = [...moves, ...row.feed.map(readFeedItem)].sort((a, b) => a.minutesAgo - b.minutesAgo);
   return {
-    id: row.id, name: row.name, code: row.code, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
+    id: row.id, name: row.name, code: row.code, owned: row.owned ?? false, chips: row.chips, holdings: row.holdings, feed, feedSeen: row.feed_seen,
     members: members.map((s) => ({ ...s, note: lastEvent(s.id, feed) })),
     notices: row.notices.map((n) => {
       const notice = { key: n.key, minutesAgo: n.minutes_ago, read: n.read };
